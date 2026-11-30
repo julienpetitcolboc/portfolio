@@ -3,16 +3,21 @@ import { createWorld, type World } from './life';
 /**
  * A drawing in a link: the board's size, the index of every live cell and a checksum.
  * The code only uses URL-safe characters and is meant to be short for a sparse board.
+ *
+ * Two payloads exist and the shorter one is kept: a varint delta per live cell for a
+ * sparse drawing, and a plain bitmap for a dense one.
  */
 
-/** Longest code accepted, in characters. A 50 % full 150 × 41 board stays well under it. */
+/** Longest code accepted, in characters. A full 150 × 41 board stays well under it. */
 export const MAX_DRAWING_CODE_LENGTH = 6000;
 
 /** Guard against a header that would allocate an absurd board. */
 const MAX_CELLS = 1_000_000;
 
 const VERSION = 1;
-const HEADER_LENGTH = 7;
+const MODE_DELTAS = 0;
+const MODE_BITMAP = 1;
+const HEADER_LENGTH = 8;
 const CHECKSUM_LENGTH = 4;
 const MIN_BYTES = HEADER_LENGTH + CHECKSUM_LENGTH;
 
@@ -71,24 +76,40 @@ const writeVarint = (out: number[], value: number): void => {
   out.push(rest);
 };
 
-/** `encodeDrawing` writes a URL-safe code for the world's size and live cells; the cells' age is ignored. */
-export const encodeDrawing = (world: World): string => {
-  const payload: number[] = [];
+const deltaPayload = (world: World): Uint8Array => {
+  const out: number[] = [];
   let previous = -1;
   for (let i = 0; i < world.cells.length; i++) {
     if (!world.cells[i]) continue;
-    writeVarint(payload, previous < 0 ? i : i - previous - 1);
+    writeVarint(out, previous < 0 ? i : i - previous - 1);
     previous = i;
   }
+  return Uint8Array.from(out);
+};
+
+const bitmapPayload = (world: World): Uint8Array => {
+  const out = new Uint8Array(Math.ceil(world.cells.length / 8));
+  for (let i = 0; i < world.cells.length; i++) if (world.cells[i]) out[i >> 3] = out[i >> 3]! | (1 << (i & 7));
+  return out;
+};
+
+/** `encodeDrawing` writes a URL-safe code for the world's size and live cells; the cells' age is ignored. */
+export const encodeDrawing = (world: World): string => {
+  const deltas = deltaPayload(world);
+  const bitmap = bitmapPayload(world);
+  const useBitmap = bitmap.length < deltas.length;
+  const mode = useBitmap ? MODE_BITMAP : MODE_DELTAS;
+  const payload = useBitmap ? bitmap : deltas;
   const total = HEADER_LENGTH + payload.length + CHECKSUM_LENGTH;
   const bytes = new Uint8Array(total);
   bytes[0] = VERSION;
-  bytes[1] = (world.w >> 8) & 0xff;
-  bytes[2] = world.w & 0xff;
-  bytes[3] = (world.h >> 8) & 0xff;
-  bytes[4] = world.h & 0xff;
-  bytes[5] = (total >> 8) & 0xff;
-  bytes[6] = total & 0xff;
+  bytes[1] = mode;
+  bytes[2] = (world.w >> 8) & 0xff;
+  bytes[3] = world.w & 0xff;
+  bytes[4] = (world.h >> 8) & 0xff;
+  bytes[5] = world.h & 0xff;
+  bytes[6] = (total >> 8) & 0xff;
+  bytes[7] = total & 0xff;
   bytes.set(payload, HEADER_LENGTH);
   const checksum = crc32(bytes.subarray(0, total - CHECKSUM_LENGTH));
   bytes[total - 4] = (checksum >>> 24) & 0xff;
@@ -105,9 +126,11 @@ export const decodeDrawing = (code: string): World | null => {
   const bytes = fromBase64Url(code);
   if (!bytes || bytes.length < MIN_BYTES) return null;
   if (bytes[0] !== VERSION) return null;
-  const w = (bytes[1]! << 8) | bytes[2]!;
-  const h = (bytes[3]! << 8) | bytes[4]!;
-  const declared = (bytes[5]! << 8) | bytes[6]!;
+  const mode = bytes[1]!;
+  if (mode !== MODE_DELTAS && mode !== MODE_BITMAP) return null;
+  const w = (bytes[2]! << 8) | bytes[3]!;
+  const h = (bytes[4]! << 8) | bytes[5]!;
+  const declared = (bytes[6]! << 8) | bytes[7]!;
   if (declared !== bytes.length) return null;
   const checksum = ((bytes[bytes.length - 4]! << 24) | (bytes[bytes.length - 3]! << 16) | (bytes[bytes.length - 2]! << 8) | bytes[bytes.length - 1]!) >>> 0;
   if (crc32(bytes.subarray(0, bytes.length - CHECKSUM_LENGTH)) !== checksum) return null;
@@ -115,6 +138,11 @@ export const decodeDrawing = (code: string): World | null => {
 
   const world = createWorld(w, h);
   const end = bytes.length - CHECKSUM_LENGTH;
+  if (mode === MODE_BITMAP) {
+    if (end - HEADER_LENGTH !== Math.ceil((w * h) / 8)) return null;
+    for (let i = 0; i < w * h; i++) world.cells[i] = (bytes[HEADER_LENGTH + (i >> 3)]! >> (i & 7)) & 1;
+    return world;
+  }
   let at = HEADER_LENGTH;
   let index = -1;
   while (at < end) {

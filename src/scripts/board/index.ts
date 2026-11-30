@@ -19,6 +19,7 @@ import {
   boxMinus,
   cellSizeFor,
   coreBox,
+  fitCellFor,
   gridFor,
   isProtected,
   namePlacement,
@@ -117,6 +118,7 @@ export async function initBoard(): Promise<void> {
   const root = document.documentElement;
   // a link may carry a drawing (#d=…): it starts the board with exactly that world, or not at all
   const shared = initialWorldFromUrl(location.href);
+  const sharedGrid = shared ? { w: shared.w, h: shared.h } : null;
   let pendingShared = shared;
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -249,9 +251,9 @@ export async function initBoard(): Promise<void> {
     const restored = pendingShared;
     pendingShared = null;
     cell = cellSizeFor(nameDims, vw, vh, orientation);
-    // a shared board keeps its own grid: shrink the cells only when it would not fit the screen
-    if (restored) cell = Math.min(cell, Math.max(1, Math.floor(Math.min(vw / restored.w, vh / restored.h))));
-    grid = restored ? { cols: restored.w, rows: restored.h } : gridFor(vw, vh, cell);
+    // a shared board keeps its own grid: its cells shrink to fit, down to one device pixel
+    if (sharedGrid) cell = fitCellFor(cell, sharedGrid.w, sharedGrid.h, vw, vh, dpr);
+    grid = sharedGrid ? { cols: sharedGrid.w, rows: sharedGrid.h } : gridFor(vw, vh, cell);
     stage!.style.setProperty('--c', `${cell}px`);
     // the content's dissolving edge is cut in the same cells (home.css), so it reads as the board's cells
     root.style.setProperty('--c', `${cell}px`);
@@ -260,15 +262,18 @@ export async function initBoard(): Promise<void> {
     // a toolbar resize skips the layout: the canvas keeps the size its cells were laid out for
     canvas!.style.width = `${vw}px`;
     canvas!.style.height = `${vh}px`;
-    world = restored ? createWorld(restored.w, restored.h) : createWorld(grid.cols, grid.rows);
+    // a resize or a rotation keeps the drawing as it is: only the cell size is recomputed
+    const previous = sharedGrid ? world.cells : null;
+    world = sharedGrid ? createWorld(sharedGrid.w, sharedGrid.h) : createWorld(grid.cols, grid.rows);
     if (restored) world.cells.set(restored.cells);
+    else if (previous && previous.length === world.cells.length) world.cells.set(previous);
     structures = [];
     keepClear = [];
     nameRing = [];
 
     const at = namePlacement(grid, nameDims, orientation);
     // a shared drawing is shown as it was drawn: no name structure or soup inside it
-    if (!restored) {
+    if (!sharedGrid) {
       addStructure(structures, {
         cells: nameCells,
         footprint: { x: at.x, y: at.y, w: at.w, h: at.h, core: { x: 0, y: 0, w: at.w, h: at.h } },
@@ -280,11 +285,15 @@ export async function initBoard(): Promise<void> {
     }
 
     if (note) {
-      note.style.left = `${at.x * cell}px`;
-      note.style.top = `${(at.y + at.h) * cell + 10}px`;
-      // one line under the name wherever it fits; inside the name's width on a phone
-      note.style.maxWidth = orientation === 'p' ? `${Math.min(at.w * cell, Math.round(vw * 0.7))}px` : 'none';
-      if (!restored) keepClear.push(rectToBox(note.getBoundingClientRect(), cell));
+      // the headline would sit over a shared drawing: it belongs to the board's own opening
+      note.hidden = !!sharedGrid;
+      if (!sharedGrid) {
+        note.style.left = `${at.x * cell}px`;
+        note.style.top = `${(at.y + at.h) * cell + 10}px`;
+        // one line under the name wherever it fits; inside the name's width on a phone
+        note.style.maxWidth = orientation === 'p' ? `${Math.min(at.w * cell, Math.round(vw * 0.7))}px` : 'none';
+        keepClear.push(rectToBox(note.getBoundingClientRect(), cell));
+      }
     }
 
     waveCentre = { x: at.x + at.w / 2, y: at.y + at.h / 2 };
@@ -293,7 +302,7 @@ export async function initBoard(): Promise<void> {
     soupBoxes = protectedBoxes();
     // the opening starts empty and lets the wave plant the soup at about one free cell in twelve; without one, the board is seeded at once
     sowPlan = opening ? createSowPlan(world, waveCentre) : null;
-    if (!restored && !opening) seedWorld(world, isSoupProtected, SOUP_DENSITY);
+    if (!sharedGrid && !opening) seedWorld(world, isSoupProtected, SOUP_DENSITY);
 
     renderState.cell = cell;
     renderState.width = vw;
