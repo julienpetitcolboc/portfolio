@@ -1,0 +1,43 @@
+name: guards
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Size (400 changed lines max, tests and lockfile excluded)
+        run: |
+          base="origin/${{ github.base_ref }}"
+          total=$(git diff --numstat "$base...HEAD" -- . ':(exclude)tests' ':(exclude)package-lock.json' \
+            | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
+          echo "Changed lines (excluding tests): $total"
+          if [ "$total" -gt 400 ]; then
+            echo "::error::PR changes $total lines (limit 400, tests excluded). Split it."
+            exit 1
+          fi
+      - name: Locked tests (existing tests and committed acceptance tests do not change)
+        run: |
+          base="origin/${{ github.base_ref }}"
+          changed=$(git diff --name-status --diff-filter=MDRT "$base...HEAD" -- tests)
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::Existing test files were modified, renamed or deleted. Only new tests may be added."
+            exit 1
+          fi
+      - name: Conflict markers
+        run: |
+          base="origin/${{ github.base_ref }}"
+          files=$(git diff --name-only --diff-filter=AM "$base...HEAD")
+          [ -z "$files" ] && exit 0
+          if echo "$files" | xargs -d '\n' grep -nIE '^(<<<<<<< |=======$|>>>>>>> )' ; then
+            echo "::error::Conflict markers found."
+            exit 1
+          fi

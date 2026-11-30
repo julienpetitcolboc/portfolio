@@ -1,0 +1,46 @@
+name: review
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    # Draft PRs are not reviewed yet.
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verdict
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const labels = pr.labels.map((l) => l.name);
+            if (labels.includes('status: blocked') || labels.includes('needs: decision')) {
+              core.setFailed('PR is marked blocked or waiting for a decision.');
+              return;
+            }
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              ...context.repo, pull_number: pr.number,
+            });
+            // Latest verdict per reviewer; the check fails while a reviewer still requests changes
+            // on the current head, and stays pending until at least one review exists.
+            const latest = new Map();
+            for (const r of reviews) {
+              if (r.state === 'COMMENTED') continue;
+              latest.set(r.user.login, r);
+            }
+            const verdicts = [...latest.values()];
+            if (verdicts.some((r) => r.state === 'CHANGES_REQUESTED')) {
+              core.setFailed('Changes requested.');
+              return;
+            }
+            if (!verdicts.some((r) => r.state === 'APPROVED' && r.commit_id === pr.head.sha)) {
+              core.setFailed('No approving review on the current head commit yet.');
+            }

@@ -1,0 +1,33 @@
+name: incident
+
+on:
+  repository_dispatch:
+    types: [incident]
+
+permissions:
+  issues: write
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue (one per key)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const p = context.payload.client_payload ?? {};
+            const key = String(p.key ?? 'unknown').slice(0, 80);
+            const title = `incident: ${key}`;
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', per_page: 100,
+            });
+            if (open.some((i) => !i.pull_request && i.title === title)) {
+              core.info('Already open, nothing to do.');
+              return;
+            }
+            await github.rest.issues.create({
+              ...context.repo,
+              title,
+              body: String(p.message ?? 'Reported by monitoring.').slice(0, 4000),
+              labels: ['type: bug', 'priority: p1'],
+            });
