@@ -59,6 +59,7 @@ const en = {
     cv: 'CV',
     cvPdf: 'CV (PDF)',
     moreProjects: 'More projects',
+    analytics: 'anonymous audience measurement, no cookie',
   },
 } satisfies UIStrings;
 

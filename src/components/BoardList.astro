@@ -1,5 +1,6 @@
 ---
 import type { UIStrings } from '../i18n/fr';
+import { analyticsAttrs } from '../lib/analytics';
 import type { BoardProject } from '../data/board';
 import type { Lang, Resume } from '../lib/resume';
 
@@ -35,11 +36,11 @@ const [first, ...rest] = resume.name.split(' ');
 
   <h3>{t.board.elsewhere}</h3>
   <ul>
-    <li><a href={cvPdf || cvHref}>{cvPdf ? 'CV (PDF)' : t.board.cv}<span>{cvPdf ? '↓' : '↗'}</span></a></li>
+    <li><a href={cvPdf || cvHref} {...analyticsAttrs(cvPdf || cvHref)}>{cvPdf ? 'CV (PDF)' : t.board.cv}<span>{cvPdf ? '↓' : '↗'}</span></a></li>
     {resume.profiles.map((profile) => (
-      <li><a href={profile.url}>{profile.network}<span>↗</span></a></li>
+      <li><a href={profile.url} {...analyticsAttrs(profile.url)}>{profile.network}<span>↗</span></a></li>
     ))}
-    {resume.email && <li><a href={`mailto:${resume.email}`}>{t.board.email}<span>↗</span></a></li>}
+    {resume.email && <li><a href={`mailto:${resume.email}`} {...analyticsAttrs(`mailto:${resume.email}`)}>{t.board.email}<span>↗</span></a></li>}
     {resume.website.url && <li><a href={resume.website.url}>{resume.website.label || resume.website.url}<span>↗</span></a></li>}
   </ul>
 </aside>

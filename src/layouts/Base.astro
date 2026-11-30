@@ -5,6 +5,7 @@ import '@fontsource/shantell-sans/400.css';
 import '@fontsource/shantell-sans/500.css';
 import '../styles/global.css';
 import { site } from '../data/site';
+import { umamiScript, umamiWebsiteId } from '../lib/analytics';
 import { getResume, type Lang } from '../lib/resume';
 import { buildStructuredData, serializeJsonLd } from '../lib/structured-data';
 
@@ -15,9 +16,11 @@ interface Props {
   alternates: { fr: string; en: string };
   zoomable?: boolean;
   noindex?: boolean;
+  /** Set to false on the exclusion page only: it must not report itself. */
+  analytics?: boolean;
 }
 
-const { lang, title, description, alternates, zoomable = false, noindex = false } = Astro.props;
+const { lang, title, description, alternates, zoomable = false, noindex = false, analytics = true } = Astro.props;
 const abs = (path: string) => (site.url ? new URL(path, site.url).href : path);
 ---
 
@@ -39,6 +42,7 @@ const abs = (path: string) => (site.url ? new URL(path, site.url).href : path);
       </>
     )}
     {noindex && <meta name="robots" content="noindex" />}
+    {analytics && <script is:inline src={umamiScript} data-website-id={umamiWebsiteId} defer></script>}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" id="theme-color" content="#e8e5dc" />

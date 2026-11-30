@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  lang="fr"
+  title="Mesure d’audience désactivée"
+  description="Ce navigateur n’envoie plus de visites à la mesure d’audience du site."
+  alternates={{ fr: '/a7f3k9q2m6x1/', en: '/en/' }}
+  noindex
+  analytics={false}
+>
+  <main>
+    <h1>Mesure d’audience désactivée</h1>
+    <p>Ce navigateur n’envoie plus de visites à la mesure d’audience du site.</p>
+    <p><a href="/">Retour au site</a></p>
+  </main>
+</Base>
+
+<script is:inline>
+  try {
+    localStorage.setItem('umami.disabled', '1');
+  } catch (error) {}
+</script>
+
+<style>
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 100%;
+    padding: 6vh 4vw;
+    text-align: center;
+    color: var(--ink);
+    background: var(--paper);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 5vw, 44px);
+  }
+</style>
