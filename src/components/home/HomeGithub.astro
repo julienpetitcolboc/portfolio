@@ -13,9 +13,11 @@ interface Props {
 }
 
 const { lang, t, activity } = Astro.props;
-const { updatedAt, repos, totals, languages, heatmap } = activity;
+const { updatedAt, repos, totals, languages, heatmap, colors } = activity;
 const recent = repos.slice(0, 6);
 const heatmapWeeks = heatmap ? Array.from({ length: 53 }, (_, index) => heatmap.days.slice(index * 7, index * 7 + 7)) : [];
+const colorOf = (name: string): string => colors[name] ?? '';
+const barVisible = languages.length > 0 && languages.every((language) => colorOf(language.name) !== '');
 const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
 const number = new Intl.NumberFormat(locale);
 const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -116,7 +118,19 @@ const contributionLabel = (day: HeatmapDay): string => {
                 </h4>
                 {repo.description && <p class="hc-github-desc">{repo.description}</p>}
                 <p class="hc-github-meta">
-                  {repo.language && <span class="hc-github-lang">{repo.language}</span>}
+                  {repo.language && (
+                    <>
+                      {colorOf(repo.language) && (
+                        <span
+                          class="hc-github-chip"
+                          data-github-language-chip={repo.language}
+                          aria-hidden="true"
+                          style={`background-color: ${colorOf(repo.language)}`}
+                        ></span>
+                      )}
+                      <span class="hc-github-lang">{repo.language}</span>
+                    </>
+                  )}
                   <time class="hc-github-time" datetime={repo.updatedAt}>
                     {t.github.updated} {updated(repo.updatedAt)}
                   </time>
@@ -135,9 +149,28 @@ const contributionLabel = (day: HeatmapDay): string => {
       languages.length > 0 && (
         <div class="hc-github-languages">
           <h3 class="hc-github-label">{t.github.languages}</h3>
+          {barVisible && (
+            <div class="hc-github-bar" data-github-language-bar role="img" aria-label={t.github.languages}>
+              {languages.map((language) => (
+                <span
+                  class="hc-github-bar-segment"
+                  data-github-language-segment={language.name}
+                  style={`width: ${language.percent}%; background-color: ${colorOf(language.name)}`}
+                ></span>
+              ))}
+            </div>
+          )}
           <ul class="hc-github-langs">
             {languages.map((language) => (
               <li class="hc-github-lang-item" data-github-language={language.name}>
+                {colorOf(language.name) && (
+                  <span
+                    class="hc-github-swatch"
+                    data-github-language-swatch={language.name}
+                    aria-hidden="true"
+                    style={`background-color: ${colorOf(language.name)}`}
+                  ></span>
+                )}
                 <span class="hc-github-lang-name">{language.name}</span>
                 <span class="hc-github-share">{language.underOne ? '<1 %' : `${language.share} %`}</span>
               </li>
