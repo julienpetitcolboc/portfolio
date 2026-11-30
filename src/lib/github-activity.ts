@@ -18,6 +18,8 @@ export interface GithubTotals {
 export interface GithubLanguage {
   name: string;
   share: number;
+  /** Exact percentage, used for the segment widths. */
+  percent: number;
   /** The exact share is below 1 %: the section prints "<1 %" instead of a rounded 0 or 1. */
   underOne: boolean;
 }
@@ -27,9 +29,11 @@ export interface GithubActivity {
   repos: GithubRepo[];
   totals: GithubTotals | null;
   languages: GithubLanguage[];
+  /** Valid #rrggbb colours keyed by language; invalid or missing entries are ignored. */
+  colors: Record<string, string>;
 }
 
-const EMPTY: GithubActivity = { updatedAt: null, repos: [], totals: null, languages: [] };
+const EMPTY: GithubActivity = { updatedAt: null, repos: [], totals: null, languages: [], colors: {} };
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -59,6 +63,17 @@ const readTotals = (value: unknown): GithubTotals | null => {
   return { commits: totals.commits, activeDays: totals.activeDays, projects: totals.projects };
 };
 
+const readColors = (value: unknown): Record<string, string> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const colors: Record<string, string> = {};
+  for (const [name, color] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof name !== 'string' || !name.trim() || typeof color !== 'string') continue;
+    const hex = color.trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(hex)) colors[name.trim()] = hex;
+  }
+  return colors;
+};
+
 const readLanguages = (value: unknown): GithubLanguage[] => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
   const entries = Object.entries(value as Record<string, unknown>).filter(
@@ -72,10 +87,11 @@ const readLanguages = (value: unknown): GithubLanguage[] => {
       name: name.trim(),
       count,
       share: Math.round((count / total) * 100),
+      percent: (count / total) * 100,
       underOne: count / total < 0.01,
     }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map(({ name, share, underOne }) => ({ name, share, underOne }));
+    .map(({ name, share, percent, underOne }) => ({ name, share, percent, underOne }));
 };
 
 /** Reads src/data/github-stats.json at build time; a missing or broken file yields an empty section. */
@@ -98,5 +114,6 @@ export const loadGithubActivity = (): GithubActivity => {
     repos: repos.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
     totals: readTotals(data.totals),
     languages: readLanguages(data.languages),
+    colors: readColors(data.languageColors),
   };
 };

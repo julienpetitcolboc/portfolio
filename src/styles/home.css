@@ -276,15 +276,47 @@
   margin: 8px 0 0;
 }
 
+.hc-github-bar {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.hc-github-bar-segment {
+  display: block;
+  height: 100%;
+}
+
 .hc-github-langs {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 28px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .hc-github-lang-item {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.hc-github-swatch,
+.hc-github-chip {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.hc-github-chip {
+  border: 1px solid currentColor;
 }
 
 .hc-github-lang-name {
