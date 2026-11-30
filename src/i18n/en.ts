@@ -61,6 +61,17 @@ const en = {
     moreProjects: 'More projects',
     analytics: 'anonymous audience measurement, no cookie',
   },
+  github: {
+    title: 'GitHub activity',
+    lead: 'My recent public repositories and my activity over 12 months.',
+    commits: 'commits',
+    activeDays: 'active days',
+    projects: 'projects',
+    privateNote: 'Private repositories count in the totals only.',
+    repositories: 'Recent repositories',
+    languages: 'Languages',
+    updated: 'updated',
+  },
 } satisfies UIStrings;
 
 export default en;
