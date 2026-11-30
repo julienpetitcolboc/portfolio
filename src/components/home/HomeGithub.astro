@@ -13,7 +13,8 @@ interface Props {
 }
 
 const { lang, t, activity } = Astro.props;
-const { repos, totals, languages } = activity;
+const { updatedAt, repos, totals, languages } = activity;
+const recent = repos.slice(0, 6);
 const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
 const number = new Intl.NumberFormat(locale);
 const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -26,6 +27,15 @@ const updated = (value: string) => date.format(new Date(value));
   </header>
 
   <div class="hc-github-body">
+    {
+      updatedAt && (
+        <p class="hc-github-updated">
+          <span>{t.github.dataAsOf}</span>{' '}
+          <time datetime={updatedAt}>{updated(updatedAt)}</time>
+        </p>
+      )
+    }
+
     {
       totals && (
         <div class="hc-github-summary">
@@ -50,11 +60,11 @@ const updated = (value: string) => date.format(new Date(value));
     }
 
     {
-      repos.length > 0 && (
+      recent.length > 0 && (
         <div class="hc-github-recent">
           <h3 class="hc-github-label">{t.github.repositories}</h3>
           <ul class="hc-github-repos">
-            {repos.map((repo) => (
+            {recent.map((repo) => (
               <li class="hc-github-repo" data-github-repo={repo.name}>
                 <h4 class="hc-github-name">
                   <a href={repo.url} target="_blank" rel="noopener">
@@ -71,6 +81,9 @@ const updated = (value: string) => date.format(new Date(value));
               </li>
             ))}
           </ul>
+          <a class="hc-github-all" href="https://github.com/julienpetitcolboc?tab=repositories" target="_blank" rel="noopener">
+            {t.github.allRepos}
+          </a>
         </div>
       )
     }
@@ -83,7 +96,7 @@ const updated = (value: string) => date.format(new Date(value));
             {languages.map((language) => (
               <li class="hc-github-lang-item" data-github-language={language.name}>
                 <span class="hc-github-lang-name">{language.name}</span>
-                <span class="hc-github-share">{language.share} %</span>
+                <span class="hc-github-share">{language.underOne ? '<1 %' : `${language.share} %`}</span>
               </li>
             ))}
           </ul>
