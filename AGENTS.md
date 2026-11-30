@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Julien Petit-Colboc's portfolio: a one-screen Game of Life board, project pages, a CV page, static build in French and English.
+Julien Petit-Colboc's portfolio: a one-screen Game of Life board, a CV page, static build in French and English.
 
 ## Stack
 
@@ -43,7 +43,7 @@ There is no lint script yet. `npm run sync:resume` and `npm run screenshots` nee
 
 ## Protected areas (owner approval required)
 
-`AGENTS.md`, `CODEOWNERS`, `.github/`, `vitest.config.ts`, `Dockerfile*`, `Caddyfile`, `package.json`, `package-lock.json`, `scripts/check-resume-change.mjs`, `scripts/autodeploy-loop.mjs`, `scripts/lib/`.
+`AGENTS.md`, `CODEOWNERS`, `.github/`, `vitest.config.ts`, `Dockerfile*`, `Caddyfile`, `package.json`, `package-lock.json`, `scripts/` (the resume sync runs with the build secrets), `renovate.json`, `.dockerignore`.
 
 ## Secrets
 
@@ -54,4 +54,5 @@ Never read or commit `.env`. Build secrets (RxResume, translation keys) live in 
 - Production: https://sliiz.com (Coolify, ARM64 server). Coolify builds `main` with `Dockerfile`.
 - A second Coolify application (`Dockerfile.autodeploy`) redeploys when the resume changes.
 - Preview per PR: TO CONFIRM with the owner (not configured as far as the repo shows).
-- After a push to `main`, the `smoke` workflow checks production and opens a revert PR on failure.
+- After a push to `main`, the `smoke` workflow checks that production answers and opens a revert PR on failure. Limit: the site exposes no commit SHA, so smoke cannot prove the new commit is the one served; it only checks the site is up.
+- The revert PR is created with a GitHub App token (repository secrets `APP_ID` and `APP_PRIVATE_KEY`) so that checks run on it.

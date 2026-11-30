@@ -35,10 +35,17 @@ jobs:
           done
           echo "::error::Smoke test failed after deployment."
           exit 1
+      - name: App token (so that checks run on the revert PR)
+        id: app
+        if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
       - name: Open a revert PR
         if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           sha=${{ github.sha }}
           branch="revert/${sha::7}"

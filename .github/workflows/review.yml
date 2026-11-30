@@ -36,7 +36,14 @@ jobs:
               if (r.state === 'COMMENTED') continue;
               latest.set(r.user.login, r);
             }
-            const verdicts = [...latest.values()];
+            // Only reviewers with write, maintain or admin rights on the repo count.
+            const verdicts = [];
+            for (const r of latest.values()) {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...context.repo, username: r.user.login,
+              });
+              if (['admin', 'maintain', 'write'].includes(data.permission)) verdicts.push(r);
+            }
             if (verdicts.some((r) => r.state === 'CHANGES_REQUESTED')) {
               core.setFailed('Changes requested.');
               return;
