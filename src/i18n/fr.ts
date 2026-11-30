@@ -69,6 +69,8 @@ const fr = {
     repositories: 'Dépôts récents',
     languages: 'Langages',
     updated: 'mis à jour le',
+    dataAsOf: 'Données au',
+    allRepos: 'Tous les dépôts',
   },
 };
 

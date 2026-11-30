@@ -185,6 +185,20 @@
   text-wrap: pretty;
 }
 
+.hc-github-updated {
+  color: var(--mute);
+  font: 12px/1.6 "Geist Mono", monospace;
+}
+
+.hc-github-all {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mute);
+  font: 12px/1.6 "Geist Mono", monospace;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
 .hc-github-stats {
   display: flex;
   flex-wrap: wrap;
@@ -280,6 +294,14 @@
 .hc-github-share {
   color: var(--mute);
   font: 12px/1.5 "Geist Mono", monospace;
+}
+
+@media (max-width: 559px) {
+  .hc-github a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 @media (min-width: 900px) {

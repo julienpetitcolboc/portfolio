@@ -71,6 +71,8 @@ const en = {
     repositories: 'Recent repositories',
     languages: 'Languages',
     updated: 'updated',
+    dataAsOf: 'Data as of',
+    allRepos: 'All repositories',
   },
 } satisfies UIStrings;
 
