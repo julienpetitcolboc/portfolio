@@ -1,0 +1,109 @@
+{
+  "updatedAt": "2026-11-30T11:07:49.521801Z",
+  "repos": [
+    {
+      "name": "portfolio",
+      "description": "",
+      "language": "TypeScript",
+      "updatedAt": "2026-11-30T10:33:11Z",
+      "url": "https://github.com/julienpetitcolboc/portfolio"
+    },
+    {
+      "name": "jstack",
+      "description": "",
+      "language": null,
+      "updatedAt": "2026-11-30T08:07:04Z",
+      "url": "https://github.com/julienpetitcolboc/jstack"
+    },
+    {
+      "name": "hevy-exporter",
+      "description": "",
+      "language": "JavaScript",
+      "updatedAt": "2026-07-16T09:15:19Z",
+      "url": "https://github.com/julienpetitcolboc/hevy-exporter"
+    },
+    {
+      "name": "Clipse",
+      "description": "",
+      "language": null,
+      "updatedAt": "2025-11-09T23:18:56Z",
+      "url": "https://github.com/julienpetitcolboc/Clipse"
+    },
+    {
+      "name": "SliiZ-code",
+      "description": "",
+      "language": null,
+      "updatedAt": "2025-10-17T23:22:13Z",
+      "url": "https://github.com/julienpetitcolboc/SliiZ-code"
+    },
+    {
+      "name": "ProjetWebEventX",
+      "description": "",
+      "language": "PHP",
+      "updatedAt": "2025-09-26T11:55:49Z",
+      "url": "https://github.com/julienpetitcolboc/ProjetWebEventX"
+    },
+    {
+      "name": "Blink",
+      "description": "",
+      "language": "Python",
+      "updatedAt": "2025-07-14T13:32:34Z",
+      "url": "https://github.com/julienpetitcolboc/Blink"
+    },
+    {
+      "name": "Thrive",
+      "description": "",
+      "language": "Dart",
+      "updatedAt": "2024-11-12T18:17:07Z",
+      "url": "https://github.com/julienpetitcolboc/Thrive"
+    },
+    {
+      "name": "Jeu-du-pendu",
+      "description": "Pendu fait en groupe en Première NSI",
+      "language": "Python",
+      "updatedAt": "2023-05-11T16:58:33Z",
+      "url": "https://github.com/julienpetitcolboc/Jeu-du-pendu"
+    },
+    {
+      "name": "Jeu-de-Bataille",
+      "description": "Bataille fait en groupe en Première NSI",
+      "language": "Python",
+      "updatedAt": "2023-05-11T16:46:31Z",
+      "url": "https://github.com/julienpetitcolboc/Jeu-de-Bataille"
+    },
+    {
+      "name": "price-scraper",
+      "description": "Follow the price of the Logitech G29 steering wheel",
+      "language": "Python",
+      "updatedAt": "2022-10-22T14:42:45Z",
+      "url": "https://github.com/julienpetitcolboc/price-scraper"
+    }
+  ],
+  "totals": {
+    "commits": 254,
+    "activeDays": 21,
+    "projects": 6
+  },
+  "languages": {
+    "TypeScript": 1212593,
+    "Python": 205459,
+    "JavaScript": 143655,
+    "HTML": 110288,
+    "PHP": 54555,
+    "CSS": 50792,
+    "Astro": 48574,
+    "Dart": 36541,
+    "C++": 24201,
+    "CMake": 19448,
+    "Twig": 15832,
+    "Mathematica": 15479,
+    "C#": 8782,
+    "Dockerfile": 7650,
+    "Shell": 2397,
+    "PowerShell": 2369,
+    "Swift": 2119,
+    "C": 1425,
+    "Kotlin": 119,
+    "Objective-C": 38
+  }
+}
