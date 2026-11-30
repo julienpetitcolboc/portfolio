@@ -2,6 +2,7 @@
 import LangFlags from './LangFlags.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import type { UIStrings } from '../i18n/fr';
+import { analyticsAttrs } from '../lib/analytics';
 import type { Lang, Profile } from '../lib/resume';
 
 interface Props {
@@ -38,7 +39,7 @@ const { t, profiles, email, cvHref, cvPdf, lang } = Astro.props;
 </div>
 
 <nav class="hud br" aria-label={t.board.elsewhere}>
-  {profiles.map((profile) => <a href={profile.url}>{profile.network}</a>)}
-  {email && <a class="cta" href={`mailto:${email}`}>{t.board.contact}</a>}
-  <a class="cta" href={cvPdf || cvHref} type={cvPdf ? 'application/pdf' : undefined}>{t.board.cv}</a>
+  {profiles.map((profile) => <a href={profile.url} {...analyticsAttrs(profile.url)}>{profile.network}</a>)}
+  {email && <a class="cta" href={`mailto:${email}`} {...analyticsAttrs(`mailto:${email}`)}>{t.board.contact}</a>}
+  <a class="cta" href={cvPdf || cvHref} type={cvPdf ? 'application/pdf' : undefined} {...analyticsAttrs(cvPdf || cvHref)}>{t.board.cv}</a>
 </nav>

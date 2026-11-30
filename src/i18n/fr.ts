@@ -57,6 +57,7 @@ const fr = {
     cv: 'CV',
     cvPdf: 'CV (PDF)',
     moreProjects: 'Autres projets',
+    analytics: 'mesure d’audience anonyme, sans cookie',
   },
 };
 

@@ -2,6 +2,7 @@
 import LangFlags from './LangFlags.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import type { UIStrings } from '../i18n/fr';
+import { analyticsAttrs } from '../lib/analytics';
 import type { Lang } from '../lib/resume';
 
 interface Props {
@@ -17,7 +18,7 @@ const { lang, t, frHref, enHref, pdfHref, print } = Astro.props;
 ---
 
 <div class="doc-actions">
-  {pdfHref && <a href={pdfHref}>{t.cv.pdf}</a>}
+  {pdfHref && <a href={pdfHref} {...analyticsAttrs(pdfHref)}>{t.cv.pdf}</a>}
   {print && <button type="button" data-print>{t.cv.print}</button>}
   <LangFlags t={t} lang={lang} frHref={frHref} enHref={enHref} />
   <span class="sep"></span>

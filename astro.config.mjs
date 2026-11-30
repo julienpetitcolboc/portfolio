@@ -1,29 +1,44 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { legacyRedirects } from './src/data/redirects.ts';
 import { site } from './src/data/site.ts';
-import { getResume } from './src/lib/resume.ts';
+import { umamiScript, umamiWebsiteId } from './src/lib/analytics.ts';
 
-// the project pages were dropped: an old link (a CV sent earlier, a search result) lands on the projects of the home page
-const projectRedirects = Object.fromEntries([
-  ...getResume('fr').projects.map((project) => [`/projets/${project.slug}/`, '/#hc-projects']),
-  ...getResume('en').projects.map((project) => [`/en/projects/${project.slug}/`, '/en/#hc-projects']),
-]);
+// old pages and project pages: Astro writes a minimal redirect page with no layout,
+// so the audience tracker is added here, after the build, like on every other page
+const redirectTracker = () => ({
+  name: 'redirect-tracker',
+  hooks: {
+    'astro:build:done': async ({ dir, logger }) => {
+      const tag = `<script src="${umamiScript}" data-website-id="${umamiWebsiteId}" async></script>`;
+      for (const { path } of legacyRedirects) {
+        const file = join(fileURLToPath(dir), path.replace(/^\//, ''), 'index.html');
+        try {
+          const html = await readFile(file, 'utf8');
+          if (!html.includes(umamiScript)) await writeFile(file, html.replace(/<body\b[^>]*>/, (body) => `${tag}${body}`));
+        } catch (error) {
+          logger.warn(`no redirect page for ${path}: ${error instanceof Error ? error.message : error}`);
+        }
+      }
+    },
+  },
+});
+
+const redirects = Object.fromEntries(legacyRedirects.map((redirect) => [redirect.path, redirect.target]));
+const exclusionPath = '/a7f3k9q2m6x1/';
 
 export default defineConfig({
   site: site.url,
   output: 'static',
   compressHTML: true,
   build: { inlineStylesheets: 'auto' },
-  // pages that no longer exist: the lab became a project, the story page and the project pages were dropped
-  redirects: {
-    '/labo/': '/',
-    '/histoire/': '/',
-    '/en/lab/': '/en/',
-    '/en/story/': '/en/',
-    ...projectRedirects,
-  },
+  redirects,
   integrations: [
     sitemap({
+      filter: (page) => new URL(page).pathname !== exclusionPath,
       i18n: {
         defaultLocale: 'fr',
         locales: {
@@ -32,5 +47,6 @@ export default defineConfig({
         },
       },
     }),
+    redirectTracker(),
   ],
 });
