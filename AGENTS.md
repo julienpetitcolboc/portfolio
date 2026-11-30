@@ -54,5 +54,10 @@ Never read or commit `.env`. Build secrets (RxResume, translation keys) live in 
 - Production: https://sliiz.com (Coolify, ARM64 server). Coolify builds `main` with `Dockerfile`.
 - A second Coolify application (`Dockerfile.autodeploy`) redeploys when the resume changes.
 - Preview per PR: TO CONFIRM with the owner (not configured as far as the repo shows).
-- After a push to `main`, the `smoke` workflow checks that production answers and opens a revert PR on failure. Limit: the site exposes no commit SHA, so smoke cannot prove the new commit is the one served; it only checks the site is up.
-- The revert PR is created with a GitHub App token (repository secrets `APP_ID` and `APP_PRIVATE_KEY`) so that checks run on it.
+- After a push to `main`, the `smoke` workflow checks that production answers and opens an `incident:` issue on failure; reverting is then done by hand. Limit: the site exposes no commit SHA, so smoke cannot prove the new commit is the one served; it only checks the site is up.
+
+## Merge checks
+
+- `ci` and `guards`: workflows in this repo.
+- `review`: a check run posted on the latest commit by the repository's GitHub App after a review. Required, and only accepted from that App.
+- `owners`: passes when no path listed in `CODEOWNERS` is touched, otherwise needs an approval from its owner on the latest commit.

@@ -19,7 +19,7 @@
 
 1. Open an issue (feature or bug template) and describe acceptance criteria.
 2. Branch, commit, open a PR with the template: Why, What changes, How to verify, Watch out for.
-3. Checks must be green: `ci` (typecheck, tests, build), `guards` (size, locked tests, conflict markers), `review`.
+3. Checks must be green: `ci` (typecheck, tests, build), `guards` (size, locked tests, conflict markers), `review` (review verdict on the latest commit), `owners` (owner approval when a `CODEOWNERS` path is touched).
 4. Changes to protected areas (see `AGENTS.md`, `CODEOWNERS`) need the owner's approval.
 5. Keep a PR under 400 changed lines, tests excluded. Add tests; never edit existing ones.
 
