@@ -18,15 +18,18 @@ export interface GithubTotals {
 export interface GithubLanguage {
   name: string;
   share: number;
+  /** The exact share is below 1 %: the section prints "<1 %" instead of a rounded 0 or 1. */
+  underOne: boolean;
 }
 
 export interface GithubActivity {
+  updatedAt: string | null;
   repos: GithubRepo[];
   totals: GithubTotals | null;
   languages: GithubLanguage[];
 }
 
-const EMPTY: GithubActivity = { repos: [], totals: null, languages: [] };
+const EMPTY: GithubActivity = { updatedAt: null, repos: [], totals: null, languages: [] };
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -65,9 +68,14 @@ const readLanguages = (value: unknown): GithubLanguage[] => {
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
   if (!(total > 0)) return [];
   return entries
-    .map(([name, count]) => ({ name: name.trim(), count, share: Math.round((count / total) * 100) }))
+    .map(([name, count]) => ({
+      name: name.trim(),
+      count,
+      share: Math.round((count / total) * 100),
+      underOne: count / total < 0.01,
+    }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .map(({ name, share }) => ({ name, share }));
+    .map(({ name, share, underOne }) => ({ name, share, underOne }));
 };
 
 /** Reads src/data/github-stats.json at build time; a missing or broken file yields an empty section. */
@@ -80,8 +88,14 @@ export const loadGithubActivity = (): GithubActivity => {
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY;
   const data = raw as Record<string, unknown>;
+  const updatedAt =
+    typeof data.updatedAt === 'string' && data.updatedAt.trim() && !Number.isNaN(Date.parse(data.updatedAt))
+      ? data.updatedAt.trim()
+      : null;
+  const repos = Array.isArray(data.repos) ? data.repos.flatMap(readRepo) : [];
   return {
-    repos: Array.isArray(data.repos) ? data.repos.flatMap(readRepo) : [],
+    updatedAt,
+    repos: repos.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
     totals: readTotals(data.totals),
     languages: readLanguages(data.languages),
   };
