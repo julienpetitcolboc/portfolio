@@ -19,6 +19,7 @@ import {
   boxMinus,
   cellSizeFor,
   coreBox,
+  fitCellFor,
   gridFor,
   isProtected,
   namePlacement,
@@ -29,6 +30,7 @@ import {
 } from './layout';
 import { waveFront, waveTravel } from './wave';
 import { createRenderBuffers, draw, BUCKETS, type Colors, type RenderState, type Shockwave } from './render';
+import { initialWorldFromUrl } from './share';
 import { bindInput } from './input';
 import { createOdometer } from './odometer';
 import type { BoardConfig, Structure } from './types';
@@ -114,6 +116,10 @@ export async function initBoard(): Promise<void> {
   }
 
   const root = document.documentElement;
+  // a link may carry a drawing (#d=…): it starts the board with exactly that world, or not at all
+  const shared = initialWorldFromUrl(location.href);
+  const sharedGrid = shared ? { w: shared.w, h: shared.h } : null;
+  let pendingShared = shared;
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = motion.matches;
@@ -121,8 +127,8 @@ export async function initBoard(): Promise<void> {
     reduced = event.matches;
   });
 
-  // the board's entry: the opening wave, or the soup at once (reduced motion)
-  const entry = reduced ? 'direct' : 'intro';
+  // the board's entry: the opening wave, or straight in (reduced motion, shared drawing)
+  const entry = reduced || shared ? 'direct' : 'intro';
   canvas.dataset.entry = entry;
   // true until the wave's sowing is over: a layout while it runs must not seed the whole board
   let opening = entry === 'intro';
@@ -242,8 +248,12 @@ export async function initBoard(): Promise<void> {
     const nameCells = rasterize(data.name[orientation], true);
     if (!nameCells.length) return;
     const nameDims = { cols: nameCells[0].length, rows: nameCells.length };
+    const restored = pendingShared;
+    pendingShared = null;
     cell = cellSizeFor(nameDims, vw, vh, orientation);
-    grid = gridFor(vw, vh, cell);
+    // a shared board keeps its own grid: its cells shrink to fit, down to one device pixel
+    if (sharedGrid) cell = fitCellFor(cell, sharedGrid.w, sharedGrid.h, vw, vh, dpr);
+    grid = sharedGrid ? { cols: sharedGrid.w, rows: sharedGrid.h } : gridFor(vw, vh, cell);
     stage!.style.setProperty('--c', `${cell}px`);
     // the content's dissolving edge is cut in the same cells (home.css), so it reads as the board's cells
     root.style.setProperty('--c', `${cell}px`);
@@ -252,27 +262,38 @@ export async function initBoard(): Promise<void> {
     // a toolbar resize skips the layout: the canvas keeps the size its cells were laid out for
     canvas!.style.width = `${vw}px`;
     canvas!.style.height = `${vh}px`;
-    world = createWorld(grid.cols, grid.rows);
+    // a resize or a rotation keeps the drawing as it is: only the cell size is recomputed
+    const previous = sharedGrid ? world.cells : null;
+    world = sharedGrid ? createWorld(sharedGrid.w, sharedGrid.h) : createWorld(grid.cols, grid.rows);
+    if (restored) world.cells.set(restored.cells);
+    else if (previous && previous.length === world.cells.length) world.cells.set(previous);
     structures = [];
     keepClear = [];
     nameRing = [];
 
     const at = namePlacement(grid, nameDims, orientation);
-    addStructure(structures, {
-      cells: nameCells,
-      footprint: { x: at.x, y: at.y, w: at.w, h: at.h, core: { x: 0, y: 0, w: at.w, h: at.h } },
-    });
-    nameRing = boxMinus(
-      { x: at.x - 1, y: at.y - 1, x2: at.x + at.w + 1, y2: at.y + at.h + 1 },
-      { x: at.x, y: at.y, x2: at.x + at.w, y2: at.y + at.h },
-    );
+    // a shared drawing is shown as it was drawn: no name structure or soup inside it
+    if (!sharedGrid) {
+      addStructure(structures, {
+        cells: nameCells,
+        footprint: { x: at.x, y: at.y, w: at.w, h: at.h, core: { x: 0, y: 0, w: at.w, h: at.h } },
+      });
+      nameRing = boxMinus(
+        { x: at.x - 1, y: at.y - 1, x2: at.x + at.w + 1, y2: at.y + at.h + 1 },
+        { x: at.x, y: at.y, x2: at.x + at.w, y2: at.y + at.h },
+      );
+    }
 
     if (note) {
-      note.style.left = `${at.x * cell}px`;
-      note.style.top = `${(at.y + at.h) * cell + 10}px`;
-      // one line under the name wherever it fits; inside the name's width on a phone
-      note.style.maxWidth = orientation === 'p' ? `${Math.min(at.w * cell, Math.round(vw * 0.7))}px` : 'none';
-      keepClear.push(rectToBox(note.getBoundingClientRect(), cell));
+      // the headline would sit over a shared drawing: it belongs to the board's own opening
+      note.hidden = !!sharedGrid;
+      if (!sharedGrid) {
+        note.style.left = `${at.x * cell}px`;
+        note.style.top = `${(at.y + at.h) * cell + 10}px`;
+        // one line under the name wherever it fits; inside the name's width on a phone
+        note.style.maxWidth = orientation === 'p' ? `${Math.min(at.w * cell, Math.round(vw * 0.7))}px` : 'none';
+        keepClear.push(rectToBox(note.getBoundingClientRect(), cell));
+      }
     }
 
     waveCentre = { x: at.x + at.w / 2, y: at.y + at.h / 2 };
@@ -281,7 +302,7 @@ export async function initBoard(): Promise<void> {
     soupBoxes = protectedBoxes();
     // the opening starts empty and lets the wave plant the soup at about one free cell in twelve; without one, the board is seeded at once
     sowPlan = opening ? createSowPlan(world, waveCentre) : null;
-    if (!opening) seedWorld(world, isSoupProtected, SOUP_DENSITY);
+    if (!sharedGrid && !opening) seedWorld(world, isSoupProtected, SOUP_DENSITY);
 
     renderState.cell = cell;
     renderState.width = vw;

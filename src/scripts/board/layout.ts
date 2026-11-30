@@ -42,6 +42,17 @@ export const gridFor = (vw: number, vh: number, cell: number): Grid => ({
   rows: Math.ceil(vh / cell),
 });
 
+/**
+ * A shared board keeps its own grid: this cell size makes all of it fit the screen.
+ * The budget is counted in device pixels, so a phone can go below one CSS pixel per
+ * cell rather than cropping the drawing; one device pixel is the floor.
+ */
+export const fitCellFor = (cell: number, w: number, h: number, vw: number, vh: number, dpr: number): number => {
+  if (!(w > 0) || !(h > 0) || !(vw > 0) || !(vh > 0) || !(dpr > 0)) return cell;
+  const device = Math.floor(Math.min((vw * dpr) / w, (vh * dpr) / h));
+  return Math.min(cell, Math.max(1 / dpr, device / dpr));
+};
+
 export const namePlacement = (grid: Grid, name: Grid, orientation: Orientation): Rect => ({
   x: Math.round(grid.cols / 2 - name.cols / 2),
   // portrait sits a touch higher: the fine name, its note and the project list need the room below it
