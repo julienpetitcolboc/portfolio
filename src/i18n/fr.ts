@@ -75,6 +75,12 @@ const fr = {
     updated: 'mis à jour le',
     dataAsOf: 'Données au',
     allRepos: 'Tous les dépôts',
+    heatmapTitle: 'Contributions sur 12 mois',
+    heatmapTotal: 'contributions',
+    heatmapActiveDays: 'jours actifs',
+    heatmapContribution: 'contribution',
+    heatmapContributions: 'contributions',
+    heatmapNoContribution: 'aucune contribution',
   },
 };
 

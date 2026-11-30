@@ -199,6 +199,67 @@
   text-underline-offset: .18em;
 }
 
+.hc-github-heatmap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.hc-github-heatmap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-bottom: 12px;
+  color: var(--mute);
+  font: 12px/1.6 "Geist Mono", monospace;
+}
+
+.hc-github-heatmap-summary p {
+  margin: 0;
+}
+
+.hc-github-heatmap-period {
+  white-space: nowrap;
+}
+
+.hc-github-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+
+.hc-github-heatmap-week {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+
+.hc-github-heatmap-day {
+  aspect-ratio: 1;
+  min-width: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--mute) 14%, transparent);
+}
+
+.hc-github-heatmap-day[data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 22%, var(--paper));
+}
+
+.hc-github-heatmap-day[data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 42%, var(--paper));
+}
+
+.hc-github-heatmap-day[data-level="3"] {
+  background: color-mix(in srgb, var(--accent) 68%, var(--paper));
+}
+
+.hc-github-heatmap-day[data-level="4"] {
+  background: var(--accent);
+}
+
 .hc-github-stats {
   display: flex;
   flex-wrap: wrap;

@@ -3,7 +3,7 @@
 // The reader is tolerant: a missing, invalid or partial file only hides the figures or the whole section.
 import PixelTitle from './PixelTitle.astro';
 import type { UIStrings } from '../../i18n/fr';
-import type { GithubActivity } from '../../lib/github-activity';
+import type { GithubActivity, HeatmapDay } from '../../lib/github-activity';
 import type { Lang } from '../../lib/resume';
 
 interface Props {
@@ -13,14 +13,21 @@ interface Props {
 }
 
 const { lang, t, activity } = Astro.props;
-const { updatedAt, repos, totals, languages, colors } = activity;
+const { updatedAt, repos, totals, languages, heatmap, colors } = activity;
 const recent = repos.slice(0, 6);
+const heatmapWeeks = heatmap ? Array.from({ length: 53 }, (_, index) => heatmap.days.slice(index * 7, index * 7 + 7)) : [];
 const colorOf = (name: string): string => colors[name] ?? '';
 const barVisible = languages.length > 0 && languages.every((language) => colorOf(language.name) !== '');
 const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
 const number = new Intl.NumberFormat(locale);
 const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const updated = (value: string) => date.format(new Date(value));
+const contributionLabel = (day: HeatmapDay): string => {
+  const when = updated(day.date);
+  if (day.count === 0) return `${when} — ${t.github.heatmapNoContribution}`;
+  const noun = day.count === 1 ? t.github.heatmapContribution : t.github.heatmapContributions;
+  return `${when} — ${day.count} ${noun}`;
+};
 ---
 
 <section id="hc-github" class="hc-github" aria-labelledby="hc-github-title">
@@ -35,6 +42,42 @@ const updated = (value: string) => date.format(new Date(value));
           <span>{t.github.dataAsOf}</span>{' '}
           <time datetime={updatedAt}>{updated(updatedAt)}</time>
         </p>
+      )
+    }
+
+    {
+      heatmap && (
+        <div class="hc-github-heatmap" data-github-heatmap>
+          <h3 class="hc-github-label">{t.github.heatmapTitle}</h3>
+          <div class="hc-github-heatmap-summary" data-github-heatmap-summary>
+            <p>
+              <b data-github-heatmap-total>{number.format(heatmap.total)}</b> {t.github.heatmapTotal}
+              {' · '}
+              <b data-github-heatmap-active-days>{number.format(heatmap.activeDays)}</b> {t.github.heatmapActiveDays}
+            </p>
+            <p class="hc-github-heatmap-period">
+              <time data-github-heatmap-start datetime={heatmap.start}>{updated(heatmap.start)}</time>
+              {' – '}
+              <time data-github-heatmap-end datetime={heatmap.end}>{updated(heatmap.end)}</time>
+            </p>
+          </div>
+          <div class="hc-github-heatmap-grid" role="group" aria-label={t.github.heatmapTitle}>
+            {heatmapWeeks.map((week) => (
+              <div class="hc-github-heatmap-week" data-github-week>
+                {week.map((day) => (
+                  <span
+                    class="hc-github-heatmap-day"
+                    data-github-day={day.date}
+                    data-level={day.level}
+                    data-count={day.count}
+                    role="img"
+                    aria-label={contributionLabel(day)}
+                  ></span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
       )
     }
 

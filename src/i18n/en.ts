@@ -77,6 +77,12 @@ const en = {
     updated: 'updated',
     dataAsOf: 'Data as of',
     allRepos: 'All repositories',
+    heatmapTitle: 'Contributions over 12 months',
+    heatmapTotal: 'contributions',
+    heatmapActiveDays: 'active days',
+    heatmapContribution: 'contribution',
+    heatmapContributions: 'contributions',
+    heatmapNoContribution: 'no contribution',
   },
 } satisfies UIStrings;
 
