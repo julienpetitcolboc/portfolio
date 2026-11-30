@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+import CopyEmail from './CopyEmail.astro';
 import DocActions from './DocActions.astro';
-import { analyticsAttrs } from '../lib/analytics';
 import { cvPdfPath } from '../lib/cv-pdf';
 import { strings } from '../i18n';
 import { getResume, type Lang } from '../lib/resume';
@@ -35,7 +35,7 @@ const levels = (level: number) => Array.from({ length: 5 }, (_, index) => index 
         {resume.headline && <p class="cv-headline">{resume.headline}</p>}
         {resume.summary && <div class="cv-summary" set:html={resume.summary} />}
         <div class="cv-contact">
-          {resume.email && <a href={`mailto:${resume.email}`} {...analyticsAttrs(`mailto:${resume.email}`)}>{resume.email}</a>}
+          {resume.email && <CopyEmail email={resume.email} t={t} id="cv" label={resume.email} />}
           {resume.location && <span>{resume.location}</span>}
           {resume.website.url && (
             <a href={resume.website.url}>{resume.website.label || t.cv.website}</a>

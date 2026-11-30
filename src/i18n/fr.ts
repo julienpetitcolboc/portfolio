@@ -59,6 +59,10 @@ const fr = {
     moreProjects: 'Autres projets',
     analytics: 'mesure d’audience anonyme, sans cookie',
   },
+  copyEmail: {
+    label: "Copier l'adresse e-mail",
+    copied: 'Adresse e-mail copiée',
+  },
   github: {
     title: 'Activité GitHub',
     lead: 'Mes dépôts publics récents et mon activité sur 12 mois.',

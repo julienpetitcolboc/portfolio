@@ -18,7 +18,7 @@ const { lang, t, resume, projects, cvHref, cvPdf } = Astro.props;
 const p = t.palette;
 const titles = resume.sectionTitles;
 
-type Item = { label: string; hint?: string; href?: string; action?: string; external?: boolean; lang?: boolean };
+type Item = { label: string; hint?: string; href?: string; action?: string; ariaLabel?: string; external?: boolean; lang?: boolean };
 const sections: Item[] = ([
   resume.experience.length > 0 && { label: titles.experience, href: '#hc-experience' },
   projects.length > 0 && { label: titles.projects, href: '#hc-projects' },
@@ -36,7 +36,7 @@ const projectItems: Item[] = projects.map((project) => ({
   external: !!project.website.url,
 }));
 const actions: Item[] = ([
-  resume.email && { label: p.copyEmail, hint: resume.email, action: 'copy-email' },
+  resume.email && { label: t.copyEmail.label, hint: resume.email, action: 'copy-email', ariaLabel: t.copyEmail.label },
   resume.email && { label: p.writeEmail, href: `mailto:${resume.email}` },
   { label: p.cv, href: cvPdf || cvHref },
   { label: p.theme, action: 'theme' },
@@ -51,7 +51,7 @@ const groups = [
 let n = 0;
 ---
 
-<dialog class="cmdk" aria-label={p.openLabel} data-email={resume.email} data-copied={p.copied}>
+<dialog class="cmdk" aria-label={p.openLabel} data-email={resume.email} data-copied={t.copyEmail.copied}>
   <div class="cmdk-box">
     <input
       class="cmdk-input"
@@ -77,6 +77,7 @@ let n = 0;
                   role="option"
                   id={`cmdk-${n++}`}
                   aria-selected="false"
+                  aria-label={item.ariaLabel}
                   data-href={item.href}
                   data-action={item.action}
                   data-external={item.external ? '' : undefined}
