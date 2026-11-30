@@ -1155,3 +1155,33 @@ a.flag:hover {
   left: -9999px;
   opacity: 0;
 }
+
+/* ---- share the drawing: a 44 px control in the top-left HUD corner ---- */
+.share-drawing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.share-drawing:hover,
+.share-drawing:focus-visible {
+  color: var(--accent);
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.share-status {
+  color: var(--accent);
+  font: 11px/1.4 "Geist Mono", monospace;
+  white-space: nowrap;
+}
