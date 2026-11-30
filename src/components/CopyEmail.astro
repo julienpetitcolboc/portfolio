@@ -1,0 +1,37 @@
+---
+// An e-mail link with its copy button. The button is the link's next sibling and the
+// status is right after it, so the confirmation stays in the normal flow.
+import type { UIStrings } from '../i18n/fr';
+import { analyticsAttrs } from '../lib/analytics';
+
+interface Props {
+  email: string;
+  t: UIStrings;
+  /** Unique on the page: the status id is derived from it. */
+  id: string;
+  label: string;
+  linkClass?: string;
+}
+
+const { email, t, id, label, linkClass } = Astro.props;
+const statusId = `copy-email-status-${id}`;
+---
+
+<span class="copy-email">
+  <a href={`mailto:${email}`} class={linkClass} {...analyticsAttrs(`mailto:${email}`)}>{label}</a>
+  <button
+    type="button"
+    class="copy-email-button"
+    data-copy-email={email}
+    aria-label={t.copyEmail.label}
+    aria-describedby={statusId}
+  >⧉</button>
+  <span
+    id={statusId}
+    class="copy-email-status"
+    role="status"
+    aria-live="polite"
+    data-copy-email-status
+    data-copied={t.copyEmail.copied}
+  ></span>
+</span>

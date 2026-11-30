@@ -1,5 +1,6 @@
 ---
 // The close: the copyright, the privacy line, then the links.
+import CopyEmail from '../CopyEmail.astro';
 import type { UIStrings } from '../../i18n/fr';
 import { analyticsAttrs } from '../../lib/analytics';
 import type { Resume } from '../../lib/resume';
@@ -17,7 +18,7 @@ const year = new Date().getFullYear();
   <p>© {year} {resume.name}</p>
   <p class="hc-privacy">{t.home.analytics}</p>
   <nav aria-label={t.home.footerNav}>
-    {resume.email && <a href={`mailto:${resume.email}`} {...analyticsAttrs(`mailto:${resume.email}`)}>{resume.email}</a>}
+    {resume.email && <CopyEmail email={resume.email} t={t} id="footer" label={resume.email} />}
     {resume.profiles.map((profile) => <a href={profile.url} {...analyticsAttrs(profile.url)}>{profile.network}</a>)}
   </nav>
 </footer>

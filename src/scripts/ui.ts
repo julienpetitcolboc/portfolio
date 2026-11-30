@@ -1,3 +1,5 @@
+import { initCopyEmail } from './copy-email';
+
 const KEY = 'jpc-theme';
 
 export const isNight = (): boolean => document.documentElement.dataset.theme === 'night';
@@ -39,4 +41,6 @@ export const initUI = () => {
   document.querySelectorAll<HTMLElement>('[data-print]').forEach((button) => {
     button.addEventListener('click', () => window.print());
   });
+
+  initCopyEmail();
 };

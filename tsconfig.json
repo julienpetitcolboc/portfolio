@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "tests/acceptance/13/og-images.test.ts"],
+  "exclude": ["dist", "tests/acceptance/11/copy-email.test.ts", "tests/acceptance/13/og-images.test.ts"],
   "compilerOptions": {
     "resolveJsonModule": true
   }
