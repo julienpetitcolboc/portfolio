@@ -1,6 +1,7 @@
 ---
 // The opening: the bio as one paragraph, then the ways to reach out, as plain links.
 import type { UIStrings } from '../../i18n/fr';
+import { analyticsAttrs } from '../../lib/analytics';
 import { htmlToText, type Resume } from '../../lib/resume';
 
 interface Props {
@@ -17,8 +18,8 @@ const bio = htmlToText(resume.summary);
 <div class="hc-intro">
   {bio && <p class="hc-summary">{bio}</p>}
   <p class="hc-reach">
-    {resume.email && <a href={`mailto:${resume.email}`}>{resume.email}</a>}
-    <a href={cvPdf || cvHref} type={cvPdf ? 'application/pdf' : undefined}>{cvPdf ? t.home.cvPdf : t.home.cv}</a>
-    {resume.profiles.map((profile) => <a href={profile.url}>{profile.network}</a>)}
+    {resume.email && <a href={`mailto:${resume.email}`} {...analyticsAttrs(`mailto:${resume.email}`)}>{resume.email}</a>}
+    <a href={cvPdf || cvHref} type={cvPdf ? 'application/pdf' : undefined} {...analyticsAttrs(cvPdf || cvHref)}>{cvPdf ? t.home.cvPdf : t.home.cv}</a>
+    {resume.profiles.map((profile) => <a href={profile.url} {...analyticsAttrs(profile.url)}>{profile.network}</a>)}
   </p>
 </div>
