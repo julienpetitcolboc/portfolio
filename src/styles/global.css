@@ -1094,6 +1094,7 @@ a.flag:hover {
 
 /* ---- e-mail copy: the button stays next to its link, in the normal flow ---- */
 .copy-email {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1109,27 +1110,42 @@ a.flag:hover {
   box-sizing: border-box;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  padding: 0;
+  border: 0;
   background: transparent;
   color: var(--mute);
-  font: 11px/1 "Geist Mono", monospace;
   cursor: pointer;
 }
 
-.copy-email-button:hover,
-.copy-email-button:focus-visible {
-  border-color: currentColor;
+.copy-email-button:hover {
   color: var(--accent);
-  outline: none;
+}
+
+.copy-email-button:focus-visible {
+  color: var(--accent);
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .copy-email-status {
-  min-width: 0;
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 2;
+  max-width: min(240px, calc(100vw - 24px));
   color: var(--accent);
-  font: 11px/1.4 "Geist Mono", monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  font-family: "Geist Mono", monospace;
   white-space: normal;
   overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* the bottom-right HUD grows leftwards, away from the screen edge */
+.hud .copy-email-status {
+  right: 0;
+  left: auto;
 }
 
 /* the field that holds the address when the clipboard refuses: out of sight, still selectable */
