@@ -28,7 +28,7 @@ const t = strings(lang);
 const activity = loadGithubActivity();
 
 const hasExperience = resume.experience.length > 0;
-const hasGithub = activity.repos.length > 0 || activity.totals !== null || activity.languages.length > 0;
+const hasGithub = activity.repos.length > 0 || activity.totals !== null || activity.languages.length > 0 || activity.heatmap !== null;
 const hasProjects = projects.length > 0;
 const hasAbout =
   resume.skills.length > 0 ||
