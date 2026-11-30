@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  issues: write
 
 env:
   SITE_URL: https://sliiz.com
@@ -16,9 +16,6 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 2
       - name: Wait for the deployment, then check the site
         id: smoke
         run: |
@@ -35,28 +32,21 @@ jobs:
           done
           echo "::error::Smoke test failed after deployment."
           exit 1
-      - name: App token (so that checks run on the revert PR)
-        id: app
-        if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+      - name: Open an incident issue
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-      - name: Open a revert PR
-        if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          sha=${{ github.sha }}
-          branch="revert/${sha::7}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          if git revert --no-edit -m 1 "$sha" 2>/dev/null || git revert --no-edit "$sha"; then
-            git push origin "$branch"
-            gh pr create --base main --head "$branch" \
-              --title "revert: ${sha::7} failed the post-deploy smoke test" \
-              --body "The smoke test of $SITE_URL failed after deploying $sha. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          else
-            echo "::error::Automatic revert failed, revert $sha by hand."
-          fi
+          script: |
+            const sha = context.sha.slice(0, 7);
+            const title = `incident: smoke failed after ${sha}`;
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', per_page: 100,
+            });
+            if (open.some((i) => !i.pull_request && i.title === title)) return;
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.create({
+              ...context.repo,
+              title,
+              body: `The smoke test of ${process.env.SITE_URL} failed after deploying ${context.sha}.\n\nRun: ${run}\n\nRevert the commit if the site is down.`,
+              labels: ['type: bug', 'priority: p1'],
+            });
