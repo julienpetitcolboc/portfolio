@@ -65,7 +65,7 @@ export function initCommandPalette(): void {
     input.placeholder = text;
     if (status) status.textContent = text;
     clearTimeout(closeTimer);
-    closeTimer = window.setTimeout(() => dialog.close(), 700);
+    closeTimer = window.setTimeout(() => dialog.close(), 2000);
   };
   const placeholder = input.placeholder;
   dialog.addEventListener(
@@ -86,8 +86,13 @@ export function initCommandPalette(): void {
         await navigator.clipboard.writeText(dialog.dataset.email ?? '');
         toast(dialog.dataset.copied ?? '');
       } catch {
-        dialog.close();
-        location.href = `mailto:${dialog.dataset.email}`;
+        // no clipboard: leave the address in the field, selected, for a manual copy
+        const email = dialog.dataset.email ?? '';
+        input.value = email;
+        input.focus();
+        input.select();
+        input.setSelectionRange(0, email.length);
+        if (status) status.textContent = '';
       }
       return;
     }
