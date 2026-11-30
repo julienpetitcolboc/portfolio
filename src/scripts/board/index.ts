@@ -30,6 +30,7 @@ import {
 } from './layout';
 import { waveFront, waveTravel } from './wave';
 import { createRenderBuffers, draw, BUCKETS, type Colors, type RenderState, type Shockwave } from './render';
+import { initShareButton } from './share-button';
 import { initialWorldFromUrl } from './share';
 import { bindInput } from './input';
 import { createOdometer } from './odometer';
@@ -201,6 +202,7 @@ export async function initBoard(): Promise<void> {
   let cell = 10;
   let grid: Grid = { cols: 1, rows: 1 };
   let world: World = createWorld(1, 1);
+  initShareButton(() => location.href, () => world);
   let structures: Structure[] = [];
   let keepClear: Box[] = [];
   // the name's keep-clear box without the name: the soup dies there, visitors may draw on the name

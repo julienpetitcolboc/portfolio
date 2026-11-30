@@ -61,6 +61,9 @@ const en = {
     moreProjects: 'More projects',
     analytics: 'anonymous audience measurement, no cookie',
   },
+  shareLabel: 'Share the drawing',
+  shareCopied: 'Link copied',
+  sharePreview: 'A drawing for you',
   copyEmail: {
     label: 'Copy email address',
     copied: 'Email address copied',
