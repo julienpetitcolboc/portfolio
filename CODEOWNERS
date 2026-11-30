@@ -1,0 +1,13 @@
+# Protected areas: the owner reviews every change here.
+/AGENTS.md @julienpetitcolboc
+/CODEOWNERS @julienpetitcolboc
+/.github/ @julienpetitcolboc
+/vitest.config.ts @julienpetitcolboc
+/Dockerfile @julienpetitcolboc
+/Dockerfile.autodeploy @julienpetitcolboc
+/Caddyfile @julienpetitcolboc
+/scripts/ @julienpetitcolboc
+/renovate.json @julienpetitcolboc
+/.dockerignore @julienpetitcolboc
+/package.json @julienpetitcolboc
+/package-lock.json @julienpetitcolboc

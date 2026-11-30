@@ -1,0 +1,62 @@
+name: smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  SITE_URL: https://sliiz.com
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+      - name: Wait for the deployment, then check the site
+        id: smoke
+        run: |
+          # The deploy platform builds main on push: give it up to 15 minutes to serve the site.
+          sleep 120
+          for i in $(seq 1 26); do
+            ok=1
+            for path in / /robots.txt /sitemap-index.xml; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SITE_URL$path" || true)
+              [ "$code" = 200 ] || { ok=0; echo "$path -> $code"; }
+            done
+            [ $ok = 1 ] && { echo "Site is up."; exit 0; }
+            sleep 30
+          done
+          echo "::error::Smoke test failed after deployment."
+          exit 1
+      - name: App token (so that checks run on the revert PR)
+        id: app
+        if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - name: Open a revert PR
+        if: failure() && steps.smoke.outcome == 'failure' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          sha=${{ github.sha }}
+          branch="revert/${sha::7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          if git revert --no-edit -m 1 "$sha" 2>/dev/null || git revert --no-edit "$sha"; then
+            git push origin "$branch"
+            gh pr create --base main --head "$branch" \
+              --title "revert: ${sha::7} failed the post-deploy smoke test" \
+              --body "The smoke test of $SITE_URL failed after deploying $sha. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          else
+            echo "::error::Automatic revert failed, revert $sha by hand."
+          fi
