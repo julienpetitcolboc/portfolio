@@ -25,7 +25,12 @@ const statusId = `copy-email-status-${id}`;
     data-copy-email={email}
     aria-label={t.copyEmail.label}
     aria-describedby={statusId}
-  >⧉</button>
+  >
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+      <path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" fill="none" stroke="currentColor" stroke-width="1.4"></path>
+    </svg>
+  </button>
   <span
     id={statusId}
     class="copy-email-status"
