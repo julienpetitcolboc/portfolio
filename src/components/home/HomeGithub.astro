@@ -1,0 +1,94 @@
+---
+// Recent public repositories and the 12-month figures, read at build time from src/data/github-stats.json.
+// The reader is tolerant: a missing, invalid or partial file only hides the figures or the whole section.
+import PixelTitle from './PixelTitle.astro';
+import type { UIStrings } from '../../i18n/fr';
+import type { GithubActivity } from '../../lib/github-activity';
+import type { Lang } from '../../lib/resume';
+
+interface Props {
+  lang: Lang;
+  t: UIStrings;
+  activity: GithubActivity;
+}
+
+const { lang, t, activity } = Astro.props;
+const { repos, totals, languages } = activity;
+const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+const number = new Intl.NumberFormat(locale);
+const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const updated = (value: string) => date.format(new Date(value));
+---
+
+<section id="hc-github" class="hc-github" aria-labelledby="hc-github-title">
+  <header class="hc-github-head">
+    <PixelTitle id="hc-github-title" text={t.github.title} />
+  </header>
+
+  <div class="hc-github-body">
+    {
+      totals && (
+        <div class="hc-github-summary">
+          <p class="hc-github-lead">{t.github.lead}</p>
+          <div class="hc-github-stats">
+            <div class="hc-github-stat" data-github-stat="commits">
+              <b>{number.format(totals.commits)}</b>
+              <span>{t.github.commits}</span>
+            </div>
+            <div class="hc-github-stat" data-github-stat="activeDays">
+              <b>{number.format(totals.activeDays)}</b>
+              <span>{t.github.activeDays}</span>
+            </div>
+            <div class="hc-github-stat" data-github-stat="projects">
+              <b>{number.format(totals.projects)}</b>
+              <span>{t.github.projects}</span>
+            </div>
+          </div>
+          <p class="hc-github-private">{t.github.privateNote}</p>
+        </div>
+      )
+    }
+
+    {
+      repos.length > 0 && (
+        <div class="hc-github-recent">
+          <h3 class="hc-github-label">{t.github.repositories}</h3>
+          <ul class="hc-github-repos">
+            {repos.map((repo) => (
+              <li class="hc-github-repo" data-github-repo={repo.name}>
+                <h4 class="hc-github-name">
+                  <a href={repo.url} target="_blank" rel="noopener">
+                    {repo.name}
+                  </a>
+                </h4>
+                {repo.description && <p class="hc-github-desc">{repo.description}</p>}
+                <p class="hc-github-meta">
+                  {repo.language && <span class="hc-github-lang">{repo.language}</span>}
+                  <time class="hc-github-time" datetime={repo.updatedAt}>
+                    {t.github.updated} {updated(repo.updatedAt)}
+                  </time>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+
+    {
+      languages.length > 0 && (
+        <div class="hc-github-languages">
+          <h3 class="hc-github-label">{t.github.languages}</h3>
+          <ul class="hc-github-langs">
+            {languages.map((language) => (
+              <li class="hc-github-lang-item" data-github-language={language.name}>
+                <span class="hc-github-lang-name">{language.name}</span>
+                <span class="hc-github-share">{language.share} %</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+</section>

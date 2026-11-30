@@ -163,6 +163,139 @@
   max-width: 680px;
 }
 
+/* ---- GitHub activity: 12-month figures, recent repositories, language split ---- */
+.hc-github {
+  display: grid;
+  gap: 20px;
+}
+
+.hc-github-head,
+.hc-github-body {
+  min-width: 0;
+}
+
+.hc-github-body {
+  display: grid;
+  gap: 40px;
+  max-width: 680px;
+}
+
+.hc-github-lead {
+  font: 17px/1.5 "Gambarino", serif;
+  text-wrap: pretty;
+}
+
+.hc-github-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 36px;
+  margin-top: 18px;
+}
+
+.hc-github-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.hc-github-stat b {
+  font: 400 24px/1.1 "Gambarino", serif;
+}
+
+.hc-github-stat span,
+.hc-github-private,
+.hc-github-label,
+.hc-github-meta {
+  color: var(--mute);
+  font: 12px/1.6 "Geist Mono", monospace;
+}
+
+.hc-github-private {
+  margin-top: 14px;
+}
+
+.hc-github-recent,
+.hc-github-languages {
+  display: grid;
+  gap: 18px;
+}
+
+.hc-github-label {
+  margin: 0;
+}
+
+.hc-github-repos {
+  display: grid;
+  gap: 26px;
+}
+
+.hc-github-repo {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.hc-github-repo:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hc-github-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 400 20px/1.3 "Gambarino", serif;
+}
+
+.hc-github-name a {
+  text-decoration: none;
+}
+
+.hc-github-desc {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font: 17px/1.5 "Gambarino", serif;
+  text-wrap: pretty;
+}
+
+.hc-github-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+}
+
+.hc-github-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+
+.hc-github-lang-item {
+  display: grid;
+  gap: 2px;
+}
+
+.hc-github-lang-name {
+  font: 15px/1.4 "Gambarino", serif;
+}
+
+.hc-github-share {
+  color: var(--mute);
+  font: 12px/1.5 "Geist Mono", monospace;
+}
+
+@media (min-width: 900px) {
+  .hc-github {
+    grid-template-columns: var(--hc-side) minmax(0, 1fr);
+    column-gap: var(--hc-col);
+    align-items: start;
+  }
+
+  .hc-github-head {
+    position: sticky;
+    top: 88px;
+    padding-top: 2px;
+  }
+}
+
 /* ---- experience ---- */
 .hc-entries {
   display: grid;

@@ -59,6 +59,17 @@ const fr = {
     moreProjects: 'Autres projets',
     analytics: 'mesure d’audience anonyme, sans cookie',
   },
+  github: {
+    title: 'Activité GitHub',
+    lead: 'Mes dépôts publics récents et mon activité sur 12 mois.',
+    commits: 'commits',
+    activeDays: 'jours actifs',
+    projects: 'projets',
+    privateNote: 'Les dépôts privés comptent dans les totaux uniquement.',
+    repositories: 'Dépôts récents',
+    languages: 'Langages',
+    updated: 'mis à jour le',
+  },
 };
 
 export default fr;
