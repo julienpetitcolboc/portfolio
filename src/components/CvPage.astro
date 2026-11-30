@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import DocActions from './DocActions.astro';
 import { analyticsAttrs } from '../lib/analytics';
 import { cvPdfPath } from '../lib/cv-pdf';
+import { ogImages } from '../lib/og-paths';
 import { strings } from '../i18n';
 import { getResume, type Lang } from '../lib/resume';
 
@@ -21,7 +22,7 @@ const where = (...parts: (string | false | undefined)[]) => parts.filter(Boolean
 const levels = (level: number) => Array.from({ length: 5 }, (_, index) => index < level);
 ---
 
-<Base lang={lang} title={title} description={resume.headline} alternates={{ fr: '/cv/', en: '/en/cv/' }} zoomable>
+<Base lang={lang} title={title} description={resume.headline} alternates={{ fr: '/cv/', en: '/en/cv/' }} zoomable ogImage={lang === 'fr' ? ogImages.cvFr : undefined}>
   <article id="page" class="open">
     <header class="doc-bar">
       <a class="back" href={boardHref}>{t.cv.back}</a>
