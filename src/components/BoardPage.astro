@@ -7,6 +7,7 @@ import HomeContent from './home/HomeContent.astro';
 import { getBoardProjects } from '../data/board';
 import { strings } from '../i18n';
 import { cvPdfPath } from '../lib/cv-pdf';
+import { ogImages } from '../lib/og-paths';
 import { boardName } from '../lib/name';
 import { getResume, type Lang } from '../lib/resume';
 import { resumeDescription, resumeTitle } from '../lib/meta';
@@ -38,7 +39,7 @@ const title = resumeTitle(resume, t.board.title(resume.name));
 const description = resumeDescription(resume, t.board.description);
 ---
 
-<Base lang={lang} title={title} description={description} alternates={{ fr: '/', en: '/en/' }} zoomable>
+<Base lang={lang} title={title} description={description} alternates={{ fr: '/', en: '/en/' }} zoomable ogImage={lang === 'fr' ? ogImages.homeFr : ogImages.homeEn}>
   <main>
     <h1 class="sr-only">{resume.name}</h1>
     <!-- the home page scrolls: this class (not on the other pages) turns scrolling on; without JavaScript it stays off -->
