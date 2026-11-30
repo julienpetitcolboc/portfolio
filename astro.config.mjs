@@ -13,7 +13,7 @@ const redirectTracker = () => ({
   name: 'redirect-tracker',
   hooks: {
     'astro:build:done': async ({ dir, logger }) => {
-      const tag = `<script src="${umamiScript}" data-website-id="${umamiWebsiteId}" defer></script>`;
+      const tag = `<script src="${umamiScript}" data-website-id="${umamiWebsiteId}" async></script>`;
       for (const { path } of legacyRedirects) {
         const file = join(fileURLToPath(dir), path.replace(/^\//, ''), 'index.html');
         try {

@@ -42,7 +42,7 @@ const abs = (path: string) => (site.url ? new URL(path, site.url).href : path);
       </>
     )}
     {noindex && <meta name="robots" content="noindex" />}
-    {analytics && <script is:inline src={umamiScript} data-website-id={umamiWebsiteId} defer></script>}
+    {analytics && <script is:inline src={umamiScript} data-website-id={umamiWebsiteId} async></script>}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" id="theme-color" content="#e8e5dc" />
