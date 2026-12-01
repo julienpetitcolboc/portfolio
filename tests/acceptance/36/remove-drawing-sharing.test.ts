@@ -154,8 +154,8 @@ describe('#36 the home previews drop the drawing phrase and the CV preview stays
   });
 });
 
-describe('#36 guards accepts deleting 18/19 only and refuses other locked-test changes', () => {
-  it('allows the two retired acceptance folders and still refuses every other test change', () => {
+describe('#36 guards accepts deleting the retired tests and refuses other locked-test changes', () => {
+  it('allows the retired test removals and still refuses every other test change', () => {
     const workflow = read('.github/workflows/guards.yml').split('\n');
     const diffLine = workflow.findIndex((line) => line.includes('--diff-filter=MDRT'));
     expect(diffLine, 'guards has no locked-tests diff').toBeGreaterThanOrEqual(0);
@@ -190,6 +190,8 @@ describe('#36 guards accepts deleting 18/19 only and refuses other locked-test c
     write('tests/acceptance/18/old.test.ts', '18\n');
     write('tests/acceptance/19/old.test.ts', '19\n');
     write('tests/acceptance/30/locked.test.ts', '30\n');
+    write('tests/share.test.ts', 'share\n');
+    write('tests/fit-cell.test.ts', 'fit\n');
     write('tests/unit/plain.test.ts', 'unit\n');
     write('src/app.ts', 'app\n');
     git(['add', '-A']);
@@ -214,10 +216,28 @@ describe('#36 guards accepts deleting 18/19 only and refuses other locked-test c
       rmSync(join(GUARDS, 'tests/acceptance/19'), { recursive: true });
     }), 'deleting tests/acceptance/18 and 19 must be allowed').toBe(0);
 
+    expect(run('delete-share', () => {
+      rmSync(join(GUARDS, 'tests/share.test.ts'));
+    }), 'deleting tests/share.test.ts must be allowed').toBe(0);
+
+    expect(run('delete-fit-cell', () => {
+      rmSync(join(GUARDS, 'tests/fit-cell.test.ts'));
+    }), 'deleting tests/fit-cell.test.ts must be allowed').toBe(0);
+
+    expect(run('delete-share-fit-cell', () => {
+      rmSync(join(GUARDS, 'tests/share.test.ts'));
+      rmSync(join(GUARDS, 'tests/fit-cell.test.ts'));
+    }), 'deleting tests/share.test.ts and tests/fit-cell.test.ts together must be allowed').toBe(0);
+
     expect(run('modify-30', () => write('tests/acceptance/30/locked.test.ts', 'changed\n'))).not.toBe(0);
     expect(run('rename-18', () => git(['mv', 'tests/acceptance/18/old.test.ts', 'tests/acceptance/18/renamed.test.ts']))).not.toBe(0);
     expect(run('delete-30', () => rmSync(join(GUARDS, 'tests/acceptance/30/locked.test.ts')))).not.toBe(0);
     expect(run('modify-18', () => write('tests/acceptance/18/old.test.ts', 'changed\n'))).not.toBe(0);
+    expect(run('modify-share', () => write('tests/share.test.ts', 'changed\n')), 'modifying tests/share.test.ts must be refused').not.toBe(0);
+    expect(run('delete-fit-cell-modify-30', () => {
+      rmSync(join(GUARDS, 'tests/fit-cell.test.ts'));
+      write('tests/acceptance/30/locked.test.ts', 'changed\n');
+    }), 'deleting tests/fit-cell.test.ts with a locked acceptance test change must be refused').not.toBe(0);
     expect(run('delete-18-modify-30', () => {
       rmSync(join(GUARDS, 'tests/acceptance/18'), { recursive: true });
       write('tests/acceptance/30/locked.test.ts', 'changed\n');
