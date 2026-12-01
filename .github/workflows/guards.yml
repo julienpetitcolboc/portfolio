@@ -26,11 +26,11 @@ jobs:
       - name: Locked tests (existing tests and committed acceptance tests do not change)
         run: |
           base="origin/${{ github.base_ref }}"
-          # #36 removes the drawing-sharing feature and its two acceptance folders.
-          # Only deletions under tests/acceptance/18/ and tests/acceptance/19/ are allowed;
-          # modifying, renaming or deleting any other test still fails.
+          # #36 removes the drawing-sharing feature, its two acceptance folders and the
+          # obsolete tests/share.test.ts. Only those deletions are allowed; modifying,
+          # renaming or deleting any other test still fails.
           changed=$(git diff --name-status --diff-filter=MDRT "$base...HEAD" -- tests | awk '
-            $1 == "D" && ($2 ~ /^tests\/acceptance\/(18|19)\//) { next }
+            $1 == "D" && ($2 ~ /^tests\/acceptance\/(18|19)\// || $2 == "tests/share.test.ts") { next }
             { print }
           ')
           if [ -n "$changed" ]; then
