@@ -19,21 +19,7 @@ interface Props {
 const { t, profiles, email, cvHref, cvPdf, lang } = Astro.props;
 ---
 
-<div class="hud tl">
-  <span>{t.board.home}</span>
-  <button
-    type="button"
-    class="share-drawing"
-    data-share-drawing
-    aria-label={t.shareLabel}
-    aria-describedby="share-status"
-  >
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false">
-      <path d="M12 16V4M7 9l5-5 5 5M5 14v5h14v-5"></path>
-    </svg>
-  </button>
-  <span id="share-status" class="share-status" role="status" aria-live="polite" data-share-status data-copied={t.shareCopied}></span>
-</div>
+<div class="hud tl">{t.board.home}</div>
 
 <div class="hud tr">
   <!-- the command palette (CommandPalette.astro); hidden until its script runs -->

@@ -62,7 +62,7 @@ const board = (seedText: string): string => {
   return `${lines}${cells}`;
 };
 
-type ImageText = { name: string; headline: string; label: string; title: string; preview: string };
+type ImageText = { name: string; headline: string; label: string; title: string };
 
 const textCard = (text: ImageText) => ({
   type: 'div',
@@ -88,10 +88,6 @@ const textCard = (text: ImageText) => ({
       {
         type: 'div',
         props: { style: { display: 'flex', marginTop: 20, fontSize: 30, lineHeight: 1.35, color: MUTE }, children: text.headline },
-      },
-      {
-        type: 'div',
-        props: { style: { display: 'flex', marginTop: 14, fontSize: 24, color: ACCENT }, children: text.preview },
       },
     ],
   },
@@ -126,15 +122,15 @@ export const generateOgImages = async (distDir: string): Promise<void> => {
   const images: { path: string; text: ImageText }[] = [
     {
       path: ogImages.homeFr,
-      text: { name: fr.name, headline: fr.headline, label: 'PORTFOLIO', title: resumeTitle(fr, tf.board.title(fr.name)), preview: tf.sharePreview },
+      text: { name: fr.name, headline: fr.headline, label: 'PORTFOLIO', title: resumeTitle(fr, tf.board.title(fr.name)) },
     },
     {
       path: ogImages.homeEn,
-      text: { name: en.name, headline: en.headline, label: 'PORTFOLIO', title: resumeTitle(en, te.board.title(en.name)), preview: te.sharePreview },
+      text: { name: en.name, headline: en.headline, label: 'PORTFOLIO', title: resumeTitle(en, te.board.title(en.name)) },
     },
     {
       path: ogImages.cvFr,
-      text: { name: fr.name, headline: fr.headline, label: 'CV', title: `CV — ${fr.name}`, preview: '' },
+      text: { name: fr.name, headline: fr.headline, label: 'CV', title: `CV — ${fr.name}` },
     },
   ];
   mkdirSync(join(distDir, 'og'), { recursive: true });
