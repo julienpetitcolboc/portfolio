@@ -10,13 +10,14 @@
 //     share modules are gone.
 //   - the FR/EN home previews no longer use the drawing phrase, stay 1200 × 630 PNGs; the French CV
 //     preview keeps its /og/cv-fr.png card.
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
 const OUT = join(ROOT, 'node_modules', '.cache', 'acceptance-36-dist');
+const GUARDS = join(ROOT, 'node_modules', '.cache', 'acceptance-36-guards');
 
 type Page = { url: string; html: string };
 
@@ -59,7 +60,10 @@ beforeAll(() => {
     .join('\n');
 }, 180_000);
 
-afterAll(() => rmSync(OUT, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(OUT, { recursive: true, force: true });
+  rmSync(GUARDS, { recursive: true, force: true });
+});
 
 const pageAt = (url: string) => {
   const page = pages.find((candidate) => candidate.url === url);
@@ -147,5 +151,76 @@ describe('#36 the home previews drop the drawing phrase and the CV preview stays
     const cvImage = meta(cvPage.html, 'property', 'og:image');
     expect(cvImage, 'the CV lost its preview').toBe('https://sliiz.com/og/cv-fr.png');
     expect(pngSize(new URL(cvImage!).pathname), 'CV preview size').toEqual([1200, 630]);
+  });
+});
+
+describe('#36 guards accepts deleting 18/19 only and refuses other locked-test changes', () => {
+  it('allows the two retired acceptance folders and still refuses every other test change', () => {
+    const workflow = read('.github/workflows/guards.yml').split('\n');
+    const diffLine = workflow.findIndex((line) => line.includes('--diff-filter=MDRT'));
+    expect(diffLine, 'guards has no locked-tests diff').toBeGreaterThanOrEqual(0);
+    let runLine = diffLine;
+    while (runLine >= 0 && !workflow[runLine]!.trim().startsWith('run: |')) runLine--;
+    expect(runLine, 'guards has no locked-tests run block').toBeGreaterThanOrEqual(0);
+    const indent = (workflow[runLine + 1]!.match(/^\s*/)?.[0] ?? '').length;
+    const block: string[] = [];
+    for (let index = runLine + 1; index < workflow.length; index++) {
+      const line = workflow[index]!;
+      if (line.trim() === '') {
+        block.push('');
+        continue;
+      }
+      const leading = line.match(/^\s*/)?.[0].length ?? 0;
+      if (leading < indent) break;
+      block.push(line.slice(indent));
+    }
+    const script = block.join('\n').replace(/\$\{\{\s*github\.base_ref\s*\}\}/g, 'base');
+    expect(script, 'guards script not found').toContain('--diff-filter=MDRT');
+
+    rmSync(GUARDS, { recursive: true, force: true });
+    mkdirSync(GUARDS, { recursive: true });
+    const git = (args: string[]) => execFileSync('git', args, { cwd: GUARDS, stdio: 'pipe' });
+    const write = (path: string, content: string) => {
+      mkdirSync(dirname(join(GUARDS, path)), { recursive: true });
+      writeFileSync(join(GUARDS, path), content);
+    };
+    git(['init', '-q']);
+    git(['config', 'user.email', 'acceptance@example.test']);
+    git(['config', 'user.name', 'Acceptance']);
+    write('tests/acceptance/18/old.test.ts', '18\n');
+    write('tests/acceptance/19/old.test.ts', '19\n');
+    write('tests/acceptance/30/locked.test.ts', '30\n');
+    write('tests/unit/plain.test.ts', 'unit\n');
+    write('src/app.ts', 'app\n');
+    git(['add', '-A']);
+    git(['commit', '-qm', 'base']);
+    git(['tag', 'base']);
+    git(['update-ref', 'refs/remotes/origin/base', 'base']);
+
+    const run = (name: string, change: () => void) => {
+      git(['checkout', '-q', '-B', name, 'base']);
+      change();
+      git(['add', '-A']);
+      git(['commit', '-qm', name]);
+      return spawnSync('bash', ['-c', script], {
+        cwd: GUARDS,
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_BASE_REF: 'base' },
+      }).status ?? -1;
+    };
+
+    expect(run('delete-18-19', () => {
+      rmSync(join(GUARDS, 'tests/acceptance/18'), { recursive: true });
+      rmSync(join(GUARDS, 'tests/acceptance/19'), { recursive: true });
+    }), 'deleting tests/acceptance/18 and 19 must be allowed').toBe(0);
+
+    expect(run('modify-30', () => write('tests/acceptance/30/locked.test.ts', 'changed\n'))).not.toBe(0);
+    expect(run('rename-18', () => git(['mv', 'tests/acceptance/18/old.test.ts', 'tests/acceptance/18/renamed.test.ts']))).not.toBe(0);
+    expect(run('delete-30', () => rmSync(join(GUARDS, 'tests/acceptance/30/locked.test.ts')))).not.toBe(0);
+    expect(run('modify-18', () => write('tests/acceptance/18/old.test.ts', 'changed\n'))).not.toBe(0);
+    expect(run('delete-18-modify-30', () => {
+      rmSync(join(GUARDS, 'tests/acceptance/18'), { recursive: true });
+      write('tests/acceptance/30/locked.test.ts', 'changed\n');
+    })).not.toBe(0);
   });
 });
