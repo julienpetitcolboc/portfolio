@@ -59,9 +59,6 @@ const fr = {
     moreProjects: 'Autres projets',
     analytics: 'mesure d’audience anonyme, sans cookie',
   },
-  shareLabel: 'Partager le dessin',
-  shareCopied: 'Lien copié',
-  sharePreview: 'Un dessin pour vous',
   copyEmail: {
     label: "Copier l'adresse e-mail",
     copied: 'Adresse e-mail copiée',
