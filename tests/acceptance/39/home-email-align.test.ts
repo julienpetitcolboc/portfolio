@@ -548,13 +548,13 @@ class FakeElement {
     return this.childNodes[0] ?? null;
   }
 
-  get nextElementSibling() {
+  get nextElementSibling(): FakeElement | null {
     if (!this.parentNode) return null;
     const index = this.parentNode.childNodes.indexOf(this);
     return this.parentNode.childNodes[index + 1] ?? null;
   }
 
-  get previousElementSibling() {
+  get previousElementSibling(): FakeElement | null {
     if (!this.parentNode) return null;
     const index = this.parentNode.childNodes.indexOf(this);
     return index > 0 ? (this.parentNode.childNodes[index - 1] ?? null) : null;
@@ -659,7 +659,7 @@ class FakeElement {
     return this.querySelectorAll(selector)[0] ?? null;
   }
 
-  contains(node: FakeElement) {
+  contains(node: FakeElement): boolean {
     return node === this || this.childNodes.some((child) => child.contains(node));
   }
 
