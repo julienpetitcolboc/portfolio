@@ -29,13 +29,16 @@ jobs:
           # #36 removes the drawing-sharing feature, its two acceptance folders and the
           # obsolete tests/share.test.ts and tests/fit-cell.test.ts. Only those deletions
           # are allowed; modifying, renaming or deleting any other test still fails.
+          # #39 retires tests/acceptance/11/. Only a deletion ($1 == "D") of a file under
+          # that folder is allowed. A modify, a rename, or any other deletion still fails.
           changed=$(git diff --name-status --diff-filter=MDRT "$base...HEAD" -- tests | awk '
             $1 == "D" && ($2 ~ /^tests\/acceptance\/(18|19)\// || $2 == "tests/share.test.ts" || $2 == "tests/fit-cell.test.ts") { next }
+            $1 == "D" && $2 ~ /^tests\/acceptance\/11\// { next }
             { print }
           ')
           if [ -n "$changed" ]; then
             echo "$changed"
-            echo "::error::Existing test files were modified, renamed or deleted. Only the #36 exception may remove the 18/19 acceptance folders."
+            echo "::error::Existing test files were modified, renamed or deleted. Only the #36 exception may remove the 18/19 acceptance folders, and only the #39 exception may delete tests/acceptance/11/."
             exit 1
           fi
       - name: Conflict markers
