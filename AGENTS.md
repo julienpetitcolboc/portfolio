@@ -61,3 +61,21 @@ Never read or commit `.env`. Build secrets (RxResume, translation keys) live in 
 - `ci` and `guards`: workflows in this repo.
 - `review`: a check run posted on the latest commit by the repository's GitHub App after a review. Required, and only accepted from that App.
 - A PR touching a path listed in `CODEOWNERS` also needs the owner's approval on the latest commit (branch protection, code owner review).
+
+## Règles et application
+
+| Règle | Ce qui l'applique |
+|---|---|
+| Branches `feat/`, `fix/`, `chore/` et Conventional Commits | texte |
+| Labels `type:`, `priority:`, `status:`, `needs: decision` | texte |
+| Modèle de PR Why / What changes / How to verify / Watch out for | texte (modèle dans `CONTRIBUTING.md`) |
+| Chaque texte visible existe en français et en anglais | tests d'i18n (`tests/meta.test.ts`, `tests/resume-strings.test.ts`) et revue |
+| Ne jamais modifier un test existant ou un test d'acceptation | `guards`, étape « Locked tests » |
+| PR de 400 lignes maximum, tests exclus | `guards`, étape « Size » (exclut aussi `package-lock.json`) |
+| `src/data` généré par la synchronisation du CV ne s'édite pas à la main | texte (revue) |
+| Les commandes `sync:resume` et `screenshots` ne tournent pas en CI | workflow `ci` (ne les appelle pas) |
+| Zones protégées : approbation du propriétaire | `CODEOWNERS` et protection de branche |
+| Ne jamais lire ni committer `.env` | `.gitignore` et revue |
+| `ci`, `guards` et `review` sont requis avant fusion | workflows `ci` et `guards`, check run `review`, protection de branche |
+| `smoke` vérifie la production après chaque push sur `main` | workflow `smoke` |
+| Chaque ticket ouvert porte une condition Done when vérifiable sans demander au propriétaire | templates d'issue (`.github/ISSUE_TEMPLATE/`) et suivi des issues |
