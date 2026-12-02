@@ -28,6 +28,6 @@ jobs:
             await github.rest.issues.create({
               ...context.repo,
               title,
-              body: String(p.message ?? 'Reported by monitoring.').slice(0, 4000),
+              body: String(p.message ?? 'Reported by monitoring.').slice(0, 4000) + '\n\n## Done when\n- [ ] The reported condition no longer reproduces, the relevant workflow run or monitoring check is green, and this incident is closed.',
               labels: ['type: bug', 'priority: p1'],
             });

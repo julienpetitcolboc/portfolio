@@ -47,6 +47,6 @@ jobs:
             await github.rest.issues.create({
               ...context.repo,
               title,
-              body: `The smoke test of ${process.env.SITE_URL} failed after deploying ${context.sha}.\n\nRun: ${run}\n\nRevert the commit if the site is down.`,
+              body: `The smoke test of ${process.env.SITE_URL} failed after deploying ${context.sha}.\n\nRun: ${run}\n\nRevert the commit if the site is down.\n\n## Done when\n- [ ] The production smoke passes again, and this incident is closed.`,
               labels: ['type: bug', 'priority: p1'],
             });
