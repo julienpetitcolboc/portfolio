@@ -9,3 +9,8 @@ labels: "type: feature"
 ## Acceptance criteria
 
 - [ ] 
+
+## Done when
+
+<!-- A condition that can be verified without asking the owner. -->
+- [ ] 

@@ -11,3 +11,8 @@ labels: "type: bug"
 ## How to reproduce
 
 1. 
+
+## Done when
+
+<!-- A condition that can be verified without asking the owner. -->
+- [ ] 
