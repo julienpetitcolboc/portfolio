@@ -9,8 +9,10 @@
 //     element right after the mailto, with the #11 name, status and in-flow rules;
 //   - the command palette still announces its copy action and does not open the mail
 //     app from that action; pages that still have a copy button still ship the script;
-//   - initCopyEmail() still copies the address, shows the confirmation for about two
-//     seconds, and selects the address when the clipboard is missing or refuses;
+//   - initCopyEmail() runs on the rendered CopyEmail markup of /cv/, /en/cv/ and the
+//     home HUD: a click copies the address, shows that markup's confirmation for about
+//     two seconds, then clears it, and selects the address when the clipboard is
+//     missing or refuses;
 //   - guards.yml still skips only the #36 deletions, plus a deletion ($1 == "D") of
 //     files under tests/acceptance/11/. Any other test modify, rename or delete fails.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -305,15 +307,12 @@ describe('#39 the command palette keeps its copy action', () => {
     }
   });
 
-  it('does not open the mail app from the copy action, and still selects the address when copying fails', () => {
+  it('does not open the mail app from the copy action and keeps the palette confirmation for about two seconds', () => {
     const palette = read('src/scripts/command-palette.ts');
     expect(palette, 'no command palette script').not.toBe('');
     expect(palette, 'a refused clipboard still opens the mail app').not.toMatch(/location\.href\s*=\s*`?mailto:/);
     const delays = [...palette.matchAll(/setTimeout\([\s\S]{0,160}?,\s*(\d+)\s*\)/g)].map((match) => Number(match[1]));
     expect(delays.some((delay) => delay >= 1500 && delay <= 2500), 'the palette confirmation does not last about two seconds').toBe(true);
-    const shared = read('src/scripts/copy-email.ts');
-    expect(shared, 'initCopyEmail is gone').toMatch(/export const initCopyEmail/);
-    expect(`${palette}\n${shared}`, 'nothing selects the address for a manual copy').toMatch(/getSelection\s*\(|selectNodeContents|\.select\s*\(/);
   });
 });
 
@@ -442,8 +441,8 @@ describe('#39 guards accepts deleting tests/acceptance/11 and refuses every othe
 const NO_ERROR = /erreur|error|échec|echec|failed|impossible|not allowed|denied|cannot/i;
 
 // ---------------------------------------------------------------------------------------------------
-// The copy button behaviour, run against a tiny DOM: the production module keeps its normal shape,
-// initCopyEmail() wires the [data-copy-email] buttons of the document.
+// The copy button behaviour, ported from the #11 harness and run against the rendered CopyEmail
+// markup of /cv/, /en/cv/ and the home HUD. initCopyEmail() wires those [data-copy-email] buttons.
 
 type Listener = (event: unknown) => void;
 
@@ -811,49 +810,115 @@ const initCopy = () => {
   copyModule.initCopyEmail();
 };
 
-type Fixture = {
-  document: FakeDocument;
-  link: FakeElement;
-  button: FakeElement;
-  status: FakeElement;
-  clipboard: { writeText: ReturnType<typeof vi.fn> };
+type Surface = { where: string; html: string; lang: Lang };
+
+/** The CopyEmail blocks the build actually emitted for the buttons that remain. */
+const renderedCopyEmails = (): Surface[] => {
+  const found: Surface[] = [];
+  for (const url of ['/cv/', '/en/cv/'] as const) {
+    const page = pageAt(url);
+    const blocks = elementsByClass(page.html, 'copy-email');
+    expect(blocks, `${url}: CopyEmail was not rendered`).toHaveLength(1);
+    found.push({ where: url, html: blocks[0]!.html, lang: page.lang });
+  }
+  for (const url of ['/', '/en/'] as const) {
+    const page = pageAt(url);
+    const hud = elementsByClass(page.html, 'hud br');
+    expect(hud, `${url}: no HUD`).toHaveLength(1);
+    const blocks = elementsByClass(hud[0]!.html, 'copy-email');
+    expect(blocks, `${url}: the HUD CopyEmail was not rendered`).toHaveLength(1);
+    expect(elementsByClass(page.html, 'copy-email'), `${url}: a copy button remains outside the HUD`).toHaveLength(1);
+    found.push({ where: `${url} HUD`, html: blocks[0]!.html, lang: page.lang });
+  }
+  return found;
 };
 
-const mount = (options: { address?: string; linkText?: string; clipboard?: boolean } = {}): Fixture => {
-  const address = options.address ?? 'julien.petitcolboc+test@example.org';
-  const document = new FakeDocument();
-  const row = new FakeElement('p', document);
-  const link = new FakeElement('a', document, { href: `mailto:${address}` });
-  link.textContent = options.linkText ?? address;
-  const button = new FakeElement('button', document, {
-    type: 'button',
-    'data-copy-email': address,
-    'aria-label': LABEL.fr,
-    'aria-describedby': 'copy-status',
-  });
-  button.textContent = '⧉';
-  const status = new FakeElement('span', document, {
-    id: 'copy-status',
-    role: 'status',
-    'aria-live': 'polite',
-    'data-copy-email-status': '',
-    'data-copied': 'Adresse e-mail copiée',
-  });
-  row.append(link, button, status);
-  document.body.appendChild(row);
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
-  const clipboard = { writeText: vi.fn(async () => undefined) };
-  const win = {
+const parseAttrs = (raw: string): Record<string, string> => {
+  const attrs: Record<string, string> = {};
+  const re = /([:@\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(raw))) attrs[match[1]!] = decode(match[2] ?? match[3] ?? match[4] ?? '');
+  return attrs;
+};
+
+/** Turns one rendered CopyEmail fragment into the same fake DOM the #11 harness drives. */
+const inflate = (html: string, document: FakeDocument): FakeElement => {
+  const root = new FakeElement('div', document);
+  const stack: FakeElement[] = [root];
+  const token = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)\b([^>]*?)(\/?)>|([^<]+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = token.exec(html))) {
+    if (match[0].startsWith('<!--')) continue;
+    const parent = stack[stack.length - 1]!;
+    if (match[1]) {
+      const tag = match[1].toLowerCase();
+      for (let index = stack.length - 1; index > 0; index--) {
+        if (stack[index]!.tagName.toLowerCase() === tag) {
+          stack.length = index;
+          break;
+        }
+      }
+      continue;
+    }
+    if (match[2]) {
+      const tag = match[2].toLowerCase();
+      const element = new FakeElement(tag, document, parseAttrs((match[3] ?? '').replace(/\/\s*$/, '')));
+      parent.appendChild(element);
+      if (match[4] !== '/' && !VOID_TAGS.has(tag)) stack.push(element);
+      continue;
+    }
+    const text = decode(match[5] ?? '');
+    if (!text.trim()) continue;
+    parent.appendChild(document.createTextNode(text));
+  }
+  return root;
+};
+
+type Clipboard = { writeText: ReturnType<typeof vi.fn> };
+
+const bindClipboard = (document: FakeDocument, clipboard: boolean): Clipboard => {
+  const api: Clipboard = { writeText: vi.fn(async () => undefined) };
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('window', {
     setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
     clearTimeout: (...args: Parameters<typeof clearTimeout>) => globalThis.clearTimeout(...args),
     getSelection: () => document.selection,
-  };
-  vi.stubGlobal('document', document);
-  vi.stubGlobal('window', win);
+  });
   vi.stubGlobal('getSelection', () => document.selection);
-  vi.stubGlobal('navigator', options.clipboard === false ? {} : { clipboard });
+  vi.stubGlobal('navigator', clipboard ? { clipboard: api } : {});
   vi.stubGlobal('location', { href: '' });
-  return { document, link, button, status, clipboard };
+  return api;
+};
+
+type Fixture = {
+  document: FakeDocument;
+  button: FakeElement;
+  status: FakeElement;
+  address: string;
+  copied: string;
+  clipboard: Clipboard;
+};
+
+const mountRendered = (html: string, options: { clipboard?: boolean } = {}): Fixture => {
+  const document = new FakeDocument();
+  const block = inflate(html, document).firstElementChild;
+  if (!block) throw new Error('rendered CopyEmail markup did not parse');
+  document.body.appendChild(block);
+  const button = document.querySelector('[data-copy-email]');
+  if (!button) throw new Error('rendered CopyEmail markup has no copy button');
+  const statusId = button.getAttribute('aria-describedby')?.split(/\s+/)[0] ?? '';
+  const status = statusId ? document.getElementById(statusId) : null;
+  if (!status) throw new Error(`rendered CopyEmail markup has no status #${statusId}`);
+  return {
+    document,
+    button,
+    status,
+    address: button.getAttribute('data-copy-email') ?? '',
+    copied: status.getAttribute('data-copied') ?? '',
+    clipboard: bindClipboard(document, options.clipboard !== false),
+  };
 };
 
 const click = (element: FakeElement) => {
@@ -873,100 +938,135 @@ const selectedAddress = (document: FakeDocument, address: string) => {
   );
 };
 
-describe('#39 the copy button still copies, confirms, and falls back to a selection', () => {
+const mountRenderedAll = (snippets: string[], options: { clipboard?: boolean } = {}) => {
+  const document = new FakeDocument();
+  const buttons: FakeElement[] = [];
+  const statuses: FakeElement[] = [];
+  for (const html of snippets) {
+    const block = inflate(html, document).firstElementChild;
+    if (!block) throw new Error('rendered CopyEmail markup did not parse');
+    document.body.appendChild(block);
+    const button = block.querySelector('[data-copy-email]');
+    if (!button) throw new Error('rendered CopyEmail markup has no copy button');
+    const statusId = button.getAttribute('aria-describedby')?.split(/\s+/)[0] ?? '';
+    const status = document.getElementById(statusId);
+    if (!status) throw new Error(`rendered CopyEmail markup has no status #${statusId}`);
+    buttons.push(button);
+    statuses.push(status);
+  }
+  return { document, buttons, statuses, clipboard: bindClipboard(document, options.clipboard !== false) };
+};
+
+const expectRenderedButton = (surface: Surface, fixture: Fixture) => {
+  expect(fixture.button.classList.contains('copy-email-button'), `${surface.where}: not the rendered copy button`).toBe(true);
+  expect(fixture.button.getAttribute('aria-label'), `${surface.where}: the rendered label changed`).toBe(LABEL[surface.lang]);
+  expect(fixture.button.getAttribute('aria-describedby'), `${surface.where}: the rendered status id changed`).toMatch(
+    /^copy-email-status-(cv|hud)$/,
+  );
+  expect(fixture.address, `${surface.where}: the rendered button does not carry the address`).toBe(ADDRESS);
+  expect(fixture.copied, `${surface.where}: the rendered confirmation is empty`).toBeTruthy();
+  if (surface.lang === 'fr') expect(fixture.copied, surface.where).toMatch(/copi/i);
+  else expect(fixture.copied, surface.where).toMatch(/copied/i);
+};
+
+describe('#39 initCopyEmail runs on the rendered CV and HUD buttons', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
+    vi.clearAllTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('copies the address and shows the confirmation', async () => {
-    const fixture = mount();
-    initCopy();
-    click(fixture.button);
-    await settle();
+  it('copies the rendered address, shows that confirmation, then clears it after about two seconds', async () => {
+    for (const surface of renderedCopyEmails()) {
+      const fixture = mountRendered(surface.html);
+      expectRenderedButton(surface, fixture);
+      initCopy();
+      click(fixture.button);
+      await settle();
 
-    expect(fixture.clipboard.writeText).toHaveBeenCalledTimes(1);
-    expect(fixture.clipboard.writeText).toHaveBeenCalledWith('julien.petitcolboc+test@example.org');
-    expect(fixture.status.textContent).toBe('Adresse e-mail copiée');
+      expect(fixture.clipboard.writeText, surface.where).toHaveBeenCalledTimes(1);
+      expect(fixture.clipboard.writeText, surface.where).toHaveBeenCalledWith(ADDRESS);
+      expect(fixture.status.textContent, `${surface.where}: the rendered confirmation is not shown`).toBe(fixture.copied);
+      vi.advanceTimersByTime(1400);
+      expect(fixture.status.textContent, `${surface.where}: the confirmation disappears too early`).toBe(fixture.copied);
+      vi.advanceTimersByTime(1200);
+      expect(fixture.status.textContent, `${surface.where}: the confirmation does not go away`).toBe('');
+    }
   });
 
-  it('clears the confirmation after about two seconds', async () => {
-    const fixture = mount();
+  it('keeps the rendered CV and HUD buttons independent', async () => {
+    const surfaces = renderedCopyEmails();
+    const cv = surfaces.find((surface) => surface.where === '/cv/');
+    const hud = surfaces.find((surface) => surface.where === '/ HUD');
+    expect(cv, 'French CV CopyEmail was not rendered').toBeDefined();
+    expect(hud, 'French HUD CopyEmail was not rendered').toBeDefined();
+    const fixture = mountRenderedAll([cv!.html, hud!.html]);
+    expect(fixture.buttons[0]!.getAttribute('data-copy-email')).toBe(ADDRESS);
+    expect(fixture.buttons[1]!.getAttribute('data-copy-email')).toBe(ADDRESS);
+    expect(fixture.statuses[0]!.id).toBe('copy-email-status-cv');
+    expect(fixture.statuses[1]!.id).toBe('copy-email-status-hud');
     initCopy();
-    click(fixture.button);
-    await settle();
 
-    vi.advanceTimersByTime(1400);
-    expect(fixture.status.textContent, 'the confirmation disappears too early').toBe('Adresse e-mail copiée');
-    vi.advanceTimersByTime(1200);
-    expect(fixture.status.textContent, 'the confirmation does not go away').toBe('');
+    click(fixture.buttons[1]!);
+    await settle();
+    expect(fixture.clipboard.writeText).toHaveBeenCalledWith(ADDRESS);
+    expect(fixture.statuses[0]!.textContent, 'the CV status changed when the HUD was clicked').toBe('');
+    expect(fixture.statuses[1]!.textContent).toBe(fixture.statuses[1]!.getAttribute('data-copied'));
+
+    click(fixture.buttons[0]!);
+    await settle();
+    expect(fixture.statuses[0]!.textContent).toBe(fixture.statuses[0]!.getAttribute('data-copied'));
+    expect(fixture.clipboard.writeText).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps each button independent', async () => {
-    const first = mount({ address: 'first@example.org' });
-    const secondButton = new FakeElement('button', first.document, {
-      type: 'button',
-      'data-copy-email': 'second@example.org',
-      'aria-label': LABEL.fr,
-      'aria-describedby': 'copy-status-2',
-    });
-    const secondStatus = new FakeElement('span', first.document, {
-      id: 'copy-status-2',
-      role: 'status',
-      'aria-live': 'polite',
-      'data-copy-email-status': '',
-      'data-copied': 'Adresse e-mail copiée',
-    });
-    first.document.body.firstElementChild!.append(secondButton, secondStatus);
-    initCopy();
+  it('selects the rendered address when the clipboard does not exist', async () => {
+    for (const surface of renderedCopyEmails()) {
+      const fixture = mountRendered(surface.html, { clipboard: false });
+      expectRenderedButton(surface, fixture);
+      initCopy();
+      expect(() => click(fixture.button)).not.toThrow();
+      await settle();
 
-    click(secondButton);
-    await settle();
-    expect(first.clipboard.writeText).toHaveBeenCalledWith('second@example.org');
-    expect(first.status.textContent).toBe('');
-    expect(secondStatus.textContent).toBe('Adresse e-mail copiée');
-
-    click(first.button);
-    await settle();
-    expect(first.status.textContent).toBe('Adresse e-mail copiée');
+      expect(selectedAddress(fixture.document, ADDRESS), `${surface.where}: the address is not selected`).toBe(true);
+      expect(fixture.status.textContent, `${surface.where}: a technical error is shown`).not.toMatch(NO_ERROR);
+      expect(fixture.document.selection.toString()).not.toMatch(/error|erreur/i);
+      expect(fixture.status.textContent, `${surface.where}: a failed copy shows the success confirmation`).not.toBe(fixture.copied);
+    }
   });
 
-  it('selects the address for a manual copy when the clipboard does not exist', async () => {
-    const fixture = mount({ linkText: 'Contact', clipboard: false });
-    initCopy();
-    expect(() => click(fixture.button)).not.toThrow();
-    await settle();
+  it('selects the rendered address when the clipboard refuses, without a technical error', async () => {
+    for (const surface of renderedCopyEmails()) {
+      const fixture = mountRendered(surface.html);
+      expectRenderedButton(surface, fixture);
+      fixture.clipboard.writeText.mockRejectedValueOnce(new Error('NotAllowedError: clipboard denied'));
+      initCopy();
+      click(fixture.button);
+      await settle();
 
-    expect(selectedAddress(fixture.document, 'julien.petitcolboc+test@example.org'), 'the address is not selected').toBe(true);
-    expect(fixture.status.textContent, 'a technical error is shown').not.toMatch(NO_ERROR);
-    expect(fixture.document.selection.toString()).not.toMatch(/error|erreur/i);
-  });
-
-  it('selects the address when the clipboard refuses, without a technical error', async () => {
-    const fixture = mount({ linkText: 'Contact' });
-    fixture.clipboard.writeText.mockRejectedValueOnce(new Error('NotAllowedError: clipboard denied'));
-    initCopy();
-    click(fixture.button);
-    await settle();
-
-    expect(selectedAddress(fixture.document, 'julien.petitcolboc+test@example.org'), 'the address is not selected').toBe(true);
-    expect(fixture.status.textContent, 'a technical error is shown').not.toMatch(NO_ERROR);
+      expect(selectedAddress(fixture.document, ADDRESS), `${surface.where}: the address is not selected`).toBe(true);
+      expect(fixture.status.textContent, `${surface.where}: a technical error is shown`).not.toMatch(NO_ERROR);
+      expect(fixture.status.textContent, `${surface.where}: a refused copy shows the success confirmation`).not.toBe(fixture.copied);
+    }
   });
 
   it('copies again normally after a refused clipboard', async () => {
-    const fixture = mount();
-    fixture.clipboard.writeText.mockRejectedValueOnce(new Error('blocked'));
-    initCopy();
+    for (const surface of renderedCopyEmails()) {
+      const fixture = mountRendered(surface.html);
+      fixture.clipboard.writeText.mockRejectedValueOnce(new Error('blocked'));
+      initCopy();
 
-    click(fixture.button);
-    await settle();
-    expect(fixture.status.textContent).toBe('');
+      click(fixture.button);
+      await settle();
+      expect(fixture.status.textContent, surface.where).toBe('');
 
-    click(fixture.button);
-    await settle();
-    expect(fixture.clipboard.writeText).toHaveBeenCalledTimes(2);
-    expect(fixture.status.textContent).toBe('Adresse e-mail copiée');
+      click(fixture.button);
+      await settle();
+      expect(fixture.clipboard.writeText, surface.where).toHaveBeenCalledTimes(2);
+      expect(fixture.clipboard.writeText, surface.where).toHaveBeenLastCalledWith(ADDRESS);
+      expect(fixture.status.textContent, surface.where).toBe(fixture.copied);
+      vi.advanceTimersByTime(2600);
+    }
   });
 });
