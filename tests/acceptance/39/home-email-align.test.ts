@@ -9,13 +9,15 @@
 //     element right after the mailto, with the #11 name, status and in-flow rules;
 //   - the command palette still announces its copy action and does not open the mail
 //     app from that action; pages that still have a copy button still ship the script;
+//   - initCopyEmail() still copies the address, shows the confirmation for about two
+//     seconds, and selects the address when the clipboard is missing or refuses;
 //   - guards.yml still skips only the #36 deletions, plus a deletion ($1 == "D") of
 //     files under tests/acceptance/11/. Any other test modify, rename or delete fails.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ROOT = process.cwd();
 const OUT = join(ROOT, 'node_modules', '.cache', 'acceptance-39-dist');
@@ -434,5 +436,537 @@ describe('#39 guards accepts deleting tests/acceptance/11 and refuses every othe
       write('tests/acceptance/30/locked.test.ts', 'changed\n');
     }), 'a #39 deletion combined with another test edit must be refused').not.toBe(0);
     expect(run('modify-share', () => write('tests/share.test.ts', 'changed\n')), 'modifying tests/share.test.ts must stay refused').not.toBe(0);
+  });
+});
+
+const NO_ERROR = /erreur|error|échec|echec|failed|impossible|not allowed|denied|cannot/i;
+
+// ---------------------------------------------------------------------------------------------------
+// The copy button behaviour, run against a tiny DOM: the production module keeps its normal shape,
+// initCopyEmail() wires the [data-copy-email] buttons of the document.
+
+type Listener = (event: unknown) => void;
+
+const matches = (element: FakeElement, selector: string): boolean => {
+  const alternatives = selector.split(',');
+  return alternatives.some((alternative) => {
+    const parts = alternative.trim().match(/^[a-z][\w-]*|\[[^\]]+\]|\.[\w-]+/gi) ?? [];
+    if (parts.length === 0) return false;
+    for (const part of parts) {
+      if (part.startsWith('[')) {
+        const body = part.slice(1, -1);
+        const parsed = body.match(/^([\w-]+)(?:([~^$*|]?=)\s*"?([^"]*)"?)?$/);
+        if (!parsed) return false;
+        const [, name, operator, expected = ''] = parsed;
+        const actual = element.getAttribute(name!);
+        if (actual === null) return false;
+        if (operator === '=' && actual !== expected) return false;
+        if (operator === '^=' && !actual.startsWith(expected)) return false;
+        if (operator === '$=' && !actual.endsWith(expected)) return false;
+        if (operator === '*=' && !actual.includes(expected)) return false;
+      } else if (part.startsWith('.')) {
+        if (!element.classList.contains(part.slice(1))) return false;
+      } else if (element.tagName.toLowerCase() !== part.toLowerCase()) {
+        return false;
+      }
+    }
+    return true;
+  });
+};
+
+class FakeElement {
+  readonly tagName: string;
+  readonly ownerDocument: FakeDocument;
+  readonly attributes = new Map<string, string>();
+  readonly dataset: Record<string, string> = {};
+  readonly childNodes: FakeElement[] = [];
+  parentNode: FakeElement | null = null;
+  hidden = false;
+  value = '';
+  selected = false;
+  private text = '';
+  private readonly listeners = new Map<string, Listener[]>();
+
+  constructor(tag: string, document: FakeDocument, attrs: Record<string, string> = {}) {
+    this.tagName = tag.toUpperCase();
+    this.ownerDocument = document;
+    for (const [name, value] of Object.entries(attrs)) this.setAttribute(name, value);
+  }
+
+  get id() {
+    return this.getAttribute('id') ?? '';
+  }
+
+  get className() {
+    return this.getAttribute('class') ?? '';
+  }
+
+  set className(value: string) {
+    this.setAttribute('class', value);
+  }
+
+  get classList() {
+    const element = this;
+    return {
+      add: (...names: string[]) => {
+        const set = new Set(element.className.split(/\s+/).filter(Boolean));
+        names.forEach((name) => set.add(name));
+        element.className = [...set].join(' ');
+      },
+      remove: (...names: string[]) => {
+        const set = new Set(element.className.split(/\s+/).filter(Boolean));
+        names.forEach((name) => set.delete(name));
+        element.className = [...set].join(' ');
+      },
+      contains: (name: string) => element.className.split(/\s+/).includes(name),
+      toggle: (name: string) => {
+        if (element.classList.contains(name)) element.classList.remove(name);
+        else element.classList.add(name);
+        return element.classList.contains(name);
+      },
+    };
+  }
+
+  get textContent(): string {
+    return this.text + this.childNodes.map((child) => child.textContent).join('');
+  }
+
+  set textContent(value: string) {
+    this.text = String(value);
+    this.childNodes.length = 0;
+  }
+
+  get parentElement() {
+    return this.parentNode;
+  }
+
+  get children() {
+    return [...this.childNodes];
+  }
+
+  get firstElementChild() {
+    return this.childNodes[0] ?? null;
+  }
+
+  get nextElementSibling() {
+    if (!this.parentNode) return null;
+    const index = this.parentNode.childNodes.indexOf(this);
+    return this.parentNode.childNodes[index + 1] ?? null;
+  }
+
+  get previousElementSibling() {
+    if (!this.parentNode) return null;
+    const index = this.parentNode.childNodes.indexOf(this);
+    return index > 0 ? (this.parentNode.childNodes[index - 1] ?? null) : null;
+  }
+
+  append(...nodes: FakeElement[]) {
+    nodes.forEach((node) => this.appendChild(node));
+    return this;
+  }
+
+  appendChild(node: FakeElement) {
+    node.parentNode = this;
+    this.childNodes.push(node);
+    return node;
+  }
+
+  remove() {
+    if (!this.parentNode) return;
+    const index = this.parentNode.childNodes.indexOf(this);
+    if (index >= 0) this.parentNode.childNodes.splice(index, 1);
+    this.parentNode = null;
+  }
+
+  setAttribute(name: string, value = '') {
+    const key = name.toLowerCase();
+    this.attributes.set(key, String(value));
+    if (key.startsWith('data-')) {
+      const camel = key
+        .slice(5)
+        .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+      this.dataset[camel] = String(value);
+    }
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name.toLowerCase()) ?? null;
+  }
+
+  hasAttribute(name: string) {
+    return this.attributes.has(name.toLowerCase());
+  }
+
+  removeAttribute(name: string) {
+    const key = name.toLowerCase();
+    this.attributes.delete(key);
+    if (key.startsWith('data-')) {
+      const camel = key
+        .slice(5)
+        .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+      delete this.dataset[camel];
+    }
+  }
+
+  addEventListener(type: string, listener: Listener, _options?: unknown) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  removeEventListener(type: string, listener: Listener) {
+    const list = this.listeners.get(type) ?? [];
+    this.listeners.set(
+      type,
+      list.filter((candidate) => candidate !== listener),
+    );
+  }
+
+  dispatchEvent(event: Record<string, unknown>) {
+    event.target ??= this;
+    let node: FakeElement | FakeDocument | null = this;
+    while (node) {
+      event.currentTarget = node;
+      (node as FakeElement).listeners?.get(String(event.type))?.forEach((listener) => listener(event));
+      node = node instanceof FakeElement ? (node.parentNode ?? node.ownerDocument) : null;
+    }
+    return !event.defaultPrevented;
+  }
+
+  matches(selector: string) {
+    return matches(this, selector);
+  }
+
+  closest(selector: string): FakeElement | null {
+    let node: FakeElement | null = this;
+    while (node) {
+      if (matches(node, selector)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  querySelectorAll(selector: string): FakeElement[] {
+    const found: FakeElement[] = [];
+    for (const child of this.childNodes) {
+      if (matches(child, selector)) found.push(child);
+      found.push(...child.querySelectorAll(selector));
+    }
+    return found;
+  }
+
+  querySelector(selector: string) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  contains(node: FakeElement) {
+    return node === this || this.childNodes.some((child) => child.contains(node));
+  }
+
+  select() {
+    this.selected = true;
+  }
+
+  setSelectionRange() {
+    this.selected = true;
+  }
+
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
+
+  scrollIntoView() {}
+
+  getBoundingClientRect() {
+    return { x: 0, y: 0, top: 0, left: 0, right: 40, bottom: 20, width: 40, height: 20 };
+  }
+}
+
+class FakeSelection {
+  readonly ranges: { toString(): string }[] = [];
+
+  get rangeCount() {
+    return this.ranges.length;
+  }
+
+  removeAllRanges() {
+    this.ranges.length = 0;
+  }
+
+  addRange(range: { toString(): string }) {
+    this.ranges.push(range);
+  }
+
+  selectAllChildren(element: FakeElement) {
+    this.ranges.length = 0;
+    this.ranges.push({ toString: () => element.textContent });
+  }
+
+  toString() {
+    return this.ranges.map((range) => range.toString()).join('');
+  }
+}
+
+class FakeDocument {
+  readonly documentElement = new FakeElement('html', this);
+  readonly body = new FakeElement('body', this);
+  readonly selection = new FakeSelection();
+  readonly created: FakeElement[] = [];
+  readonly commands: string[] = [];
+  readonly listeners = new Map<string, Listener[]>();
+  activeElement: FakeElement | null = null;
+
+  constructor() {
+    this.documentElement.appendChild(this.body);
+  }
+
+  getElementById(id: string) {
+    return this.querySelectorAll(`[id="${id}"]`)[0] ?? null;
+  }
+
+  querySelectorAll(selector: string) {
+    const found = this.documentElement.querySelectorAll(selector);
+    return matches(this.documentElement, selector) ? [this.documentElement, ...found] : found;
+  }
+
+  querySelector(selector: string) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  createElement(tag: string) {
+    const element = new FakeElement(tag, this);
+    this.created.push(element);
+    return element;
+  }
+
+  createTextNode(text: string) {
+    const element = new FakeElement('#text', this);
+    element.textContent = text;
+    return element;
+  }
+
+  createRange() {
+    const range = {
+      target: null as FakeElement | null,
+      selectNodeContents(element: FakeElement) {
+        this.target = element;
+        return this;
+      },
+      selectNode(element: FakeElement) {
+        this.target = element;
+        return this;
+      },
+      setStart(element: FakeElement) {
+        this.target = element;
+        return this;
+      },
+      setEnd() {
+        return this;
+      },
+      toString() {
+        return this.target?.textContent ?? '';
+      },
+    };
+    return range;
+  }
+
+  getSelection() {
+    return this.selection;
+  }
+
+  execCommand(command: string) {
+    this.commands.push(command);
+    return true;
+  }
+
+  addEventListener(type: string, listener: Listener) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  removeEventListener(type: string, listener: Listener) {
+    const list = this.listeners.get(type) ?? [];
+    this.listeners.set(
+      type,
+      list.filter((candidate) => candidate !== listener),
+    );
+  }
+
+  dispatchEvent(event: Record<string, unknown>) {
+    event.target ??= this;
+    event.currentTarget = this;
+    (this.listeners.get(String(event.type)) ?? []).forEach((listener) => listener(event));
+    return true;
+  }
+}
+
+const COPY_MODULE = '../../../src/scripts/copy-email';
+const copyModule: Partial<{ initCopyEmail: () => void }> = await import(/* @vite-ignore */ COPY_MODULE).catch(() => ({}));
+
+const initCopy = () => {
+  if (typeof copyModule.initCopyEmail !== 'function') {
+    throw new Error('src/scripts/copy-email.ts does not export initCopyEmail');
+  }
+  copyModule.initCopyEmail();
+};
+
+type Fixture = {
+  document: FakeDocument;
+  link: FakeElement;
+  button: FakeElement;
+  status: FakeElement;
+  clipboard: { writeText: ReturnType<typeof vi.fn> };
+};
+
+const mount = (options: { address?: string; linkText?: string; clipboard?: boolean } = {}): Fixture => {
+  const address = options.address ?? 'julien.petitcolboc+test@example.org';
+  const document = new FakeDocument();
+  const row = new FakeElement('p', document);
+  const link = new FakeElement('a', document, { href: `mailto:${address}` });
+  link.textContent = options.linkText ?? address;
+  const button = new FakeElement('button', document, {
+    type: 'button',
+    'data-copy-email': address,
+    'aria-label': LABEL.fr,
+    'aria-describedby': 'copy-status',
+  });
+  button.textContent = '⧉';
+  const status = new FakeElement('span', document, {
+    id: 'copy-status',
+    role: 'status',
+    'aria-live': 'polite',
+    'data-copy-email-status': '',
+    'data-copied': 'Adresse e-mail copiée',
+  });
+  row.append(link, button, status);
+  document.body.appendChild(row);
+
+  const clipboard = { writeText: vi.fn(async () => undefined) };
+  const win = {
+    setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
+    clearTimeout: (...args: Parameters<typeof clearTimeout>) => globalThis.clearTimeout(...args),
+    getSelection: () => document.selection,
+  };
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('getSelection', () => document.selection);
+  vi.stubGlobal('navigator', options.clipboard === false ? {} : { clipboard });
+  vi.stubGlobal('location', { href: '' });
+  return { document, link, button, status, clipboard };
+};
+
+const click = (element: FakeElement) => {
+  element.dispatchEvent({ type: 'click', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+};
+
+const settle = async () => {
+  for (let turn = 0; turn < 12; turn++) await Promise.resolve();
+};
+
+const selectedAddress = (document: FakeDocument, address: string) => {
+  const selected = document.selection.toString().replace(/\s+/g, ' ').trim();
+  if (selected.includes(address)) return true;
+  return document.created.some(
+    (element) =>
+      element.selected && (element.value === address || element.textContent.replace(/\s+/g, ' ').trim() === address),
+  );
+};
+
+describe('#39 the copy button still copies, confirms, and falls back to a selection', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('copies the address and shows the confirmation', async () => {
+    const fixture = mount();
+    initCopy();
+    click(fixture.button);
+    await settle();
+
+    expect(fixture.clipboard.writeText).toHaveBeenCalledTimes(1);
+    expect(fixture.clipboard.writeText).toHaveBeenCalledWith('julien.petitcolboc+test@example.org');
+    expect(fixture.status.textContent).toBe('Adresse e-mail copiée');
+  });
+
+  it('clears the confirmation after about two seconds', async () => {
+    const fixture = mount();
+    initCopy();
+    click(fixture.button);
+    await settle();
+
+    vi.advanceTimersByTime(1400);
+    expect(fixture.status.textContent, 'the confirmation disappears too early').toBe('Adresse e-mail copiée');
+    vi.advanceTimersByTime(1200);
+    expect(fixture.status.textContent, 'the confirmation does not go away').toBe('');
+  });
+
+  it('keeps each button independent', async () => {
+    const first = mount({ address: 'first@example.org' });
+    const secondButton = new FakeElement('button', first.document, {
+      type: 'button',
+      'data-copy-email': 'second@example.org',
+      'aria-label': LABEL.fr,
+      'aria-describedby': 'copy-status-2',
+    });
+    const secondStatus = new FakeElement('span', first.document, {
+      id: 'copy-status-2',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-copy-email-status': '',
+      'data-copied': 'Adresse e-mail copiée',
+    });
+    first.document.body.firstElementChild!.append(secondButton, secondStatus);
+    initCopy();
+
+    click(secondButton);
+    await settle();
+    expect(first.clipboard.writeText).toHaveBeenCalledWith('second@example.org');
+    expect(first.status.textContent).toBe('');
+    expect(secondStatus.textContent).toBe('Adresse e-mail copiée');
+
+    click(first.button);
+    await settle();
+    expect(first.status.textContent).toBe('Adresse e-mail copiée');
+  });
+
+  it('selects the address for a manual copy when the clipboard does not exist', async () => {
+    const fixture = mount({ linkText: 'Contact', clipboard: false });
+    initCopy();
+    expect(() => click(fixture.button)).not.toThrow();
+    await settle();
+
+    expect(selectedAddress(fixture.document, 'julien.petitcolboc+test@example.org'), 'the address is not selected').toBe(true);
+    expect(fixture.status.textContent, 'a technical error is shown').not.toMatch(NO_ERROR);
+    expect(fixture.document.selection.toString()).not.toMatch(/error|erreur/i);
+  });
+
+  it('selects the address when the clipboard refuses, without a technical error', async () => {
+    const fixture = mount({ linkText: 'Contact' });
+    fixture.clipboard.writeText.mockRejectedValueOnce(new Error('NotAllowedError: clipboard denied'));
+    initCopy();
+    click(fixture.button);
+    await settle();
+
+    expect(selectedAddress(fixture.document, 'julien.petitcolboc+test@example.org'), 'the address is not selected').toBe(true);
+    expect(fixture.status.textContent, 'a technical error is shown').not.toMatch(NO_ERROR);
+  });
+
+  it('copies again normally after a refused clipboard', async () => {
+    const fixture = mount();
+    fixture.clipboard.writeText.mockRejectedValueOnce(new Error('blocked'));
+    initCopy();
+
+    click(fixture.button);
+    await settle();
+    expect(fixture.status.textContent).toBe('');
+
+    click(fixture.button);
+    await settle();
+    expect(fixture.clipboard.writeText).toHaveBeenCalledTimes(2);
+    expect(fixture.status.textContent).toBe('Adresse e-mail copiée');
   });
 });
